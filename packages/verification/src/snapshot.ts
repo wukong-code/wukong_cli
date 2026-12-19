@@ -1,9 +1,12 @@
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { readFile, readdir } from 'node:fs/promises';
+import { createReadStream, existsSync } from 'node:fs';
+import { lstat, readFile, readdir, readlink } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
+import { promisify } from 'node:util';
 
 import { inspectGit } from './git';
+import { assertPrCheckout, PrRangeError } from './pr-range';
 import { runFile } from './process';
 import type { GitInspection, VerificationCommand, WorkspaceSnapshot } from './types';
 
@@ -32,16 +35,21 @@ export async function createWorkspaceSnapshot(options: {
 } = {}): Promise<WorkspaceSnapshot> {
   const cwd = resolve(options.cwd ?? process.cwd());
   const git = options.git ?? await inspectGit(cwd);
-  const [headSha, untrackedContent, configContent, nonGitContent] = await Promise.all([
+  if (git.range !== undefined) await assertPrCheckout(cwd, git.range.headSha);
+  const [headSha, dirtyContent, configContent, nonGitContent] = await Promise.all([
     readHeadSha(cwd, git),
-    readUntrackedContent(cwd, git),
+    readDirtyContent(cwd, git),
     readConfigContent(cwd),
     git.isRepo ? Promise.resolve([]) : readNonGitWorkspaceContent(cwd),
   ]);
+  if (git.range !== undefined && headSha !== git.range.headSha) {
+    throw new PrRangeError('checkout_mismatch', 'HEAD moved while recording the PR snapshot.');
+  }
   const inputDigest = digest([
+    ...(git.range === undefined ? [] : [git.range.baseSha, git.range.mergeBaseSha, git.range.headSha]),
     git.statusText,
     git.diffText,
-    untrackedContent,
+    dirtyContent,
     nonGitContent,
   ]);
   const configDigest = digest(configContent);
@@ -60,18 +68,38 @@ async function readHeadSha(cwd: string, git: GitInspection): Promise<string | un
   return result.exitCode === 0 ? result.stdout.trim() || undefined : undefined;
 }
 
-async function readUntrackedContent(cwd: string, git: GitInspection): Promise<string[]> {
-  const paths = git.changedFiles
-    .filter((file) => file.status === '??')
-    .map((file) => file.path)
-    .toSorted();
-  return Promise.all(paths.map(async (path) => {
+const exec = promisify(execFile);
+
+// Display diffs are bounded and status may collapse an entire untracked directory.
+// Fingerprint actual bytes, including nested untracked files, without following links.
+async function readDirtyContent(cwd: string, git: GitInspection): Promise<string[]> {
+  if (!git.isRepo || git.range || !git.root || git.changedFiles.length === 0) return [];
+  const options = { cwd: git.root, maxBuffer: 8 * 1024 * 1024, timeout: 30_000 };
+  const [files, staged] = await Promise.all([
+    exec('git', ['ls-files', '--others', '--modified', '--exclude-standard', '-z'], options),
+    exec('git', ['diff', '--cached', '--raw', '--no-abbrev', '-z'], options),
+  ]);
+  const parts = [staged.stdout];
+  for (const path of new Set(files.stdout.split('\0').filter(Boolean))) {
+    const file = join(git.root, path);
+    parts.push(path);
     try {
-      return `${path}\0${await readFile(join(cwd, path), 'utf8')}`;
-    } catch {
-      return `${path}\0<unreadable>`;
+      const stat = await lstat(file);
+      if (stat.isSymbolicLink()) {
+        parts.push('link', await readlink(file));
+      } else if (stat.isFile()) {
+        const hash = createHash('sha256');
+        for await (const chunk of createReadStream(file)) hash.update(chunk);
+        parts.push('file', hash.digest('hex'));
+      } else {
+        parts.push('other');
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      parts.push('missing');
     }
-  }));
+  }
+  return parts;
 }
 
 async function readConfigContent(cwd: string): Promise<string[]> {

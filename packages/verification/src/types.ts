@@ -6,7 +6,14 @@ export interface ChangedFile {
   readonly status: string;
 }
 
+export interface PrRange {
+  readonly baseSha: string;
+  readonly headSha: string;
+  readonly mergeBaseSha: string;
+}
+
 export interface GitInspection {
+  readonly range?: PrRange;
   readonly cwd: string;
   readonly isRepo: boolean;
   readonly root?: string;

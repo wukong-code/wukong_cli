@@ -1,15 +1,23 @@
 import {
+  createWorkspaceSnapshot,
+  renderAcceptance,
+  sanitizeProofText,
+  selectVerificationCommands,
+  writeReport,
+  type AcceptanceReport,
   runVerification,
   type VerificationOptions,
   type VerificationResult,
 } from '@wukong/verification';
 import type { Command } from 'commander';
 
+import { ChecklistError, collectConfirmation, readChecklist, type AcceptanceOptions } from '#/cli/lib/acceptance';
+
 interface WritableLike {
   write(chunk: string): boolean;
 }
 
-export interface CheckCliOptions {
+export interface CheckCliOptions extends AcceptanceOptions {
   readonly cwd?: string;
   readonly commands?: readonly string[];
   readonly includeBuild?: boolean;
@@ -28,6 +36,12 @@ export interface CheckDeps {
 }
 
 export interface CheckResult {
+  readonly acceptance?: AcceptanceReport;
+  readonly verdict?: 'NEEDS_WORK' | 'ERROR';
+  readonly snapshotId?: string;
+  readonly configDigest?: string;
+  readonly headSha?: string;
+  readonly generatedAt?: string;
   readonly status: 'passed' | 'warning' | 'failed';
   readonly reviewer: 'not_run';
   readonly fullGatePass: false;
@@ -40,13 +54,21 @@ export interface CheckResult {
 
 export async function handleCheck(deps: CheckDeps, options: CheckCliOptions): Promise<number> {
   try {
+    const cwd = options.cwd ?? deps.cwd();
+    const checklist = await readChecklist(cwd, options);
+    const selectedCommands = checklist && await selectVerificationCommands({
+      cwd, commands: options.commands, includeBuild: options.includeBuild,
+    });
+    const snapshot = checklist && await createWorkspaceSnapshot({ cwd, commands: selectedCommands });
     const verification = await deps.runVerification({
-      cwd: options.cwd ?? deps.cwd(),
+      cwd,
+      selectedCommands,
+      snapshot,
       commands: options.commands,
       includeBuild: options.includeBuild,
       strict: options.strict,
       timeoutMs: options.timeoutSeconds === undefined ? undefined : options.timeoutSeconds * 1000,
-      writeReport: options.report !== undefined && options.report !== false,
+      writeReport: !checklist && options.report !== undefined && options.report !== false,
       reportPath: typeof options.report === 'string'
         ? options.report
         : options.report === true
@@ -54,13 +76,20 @@ export async function handleCheck(deps: CheckDeps, options: CheckCliOptions): Pr
           : undefined,
     });
 
+    await checklist?.assertCurrent();
+    if (snapshot && snapshot.id !== (await createWorkspaceSnapshot({ cwd, commands: selectedCommands })).id) {
+      throw new ChecklistError('Workspace changed during verification. Run again on a stable snapshot.');
+    }
+    const acceptance = checklist?.evaluate(verification);
     const hasCommandFailure = verification.commandResults.some((command) => command.status !== 'passed');
     const hasNoChecks = verification.commandResults.length === 0;
     const hasHighRisk = verification.risks.some((risk) => risk.severity === 'high');
     const hasAnyRisk = verification.risks.length > 0;
 
     const status: CheckResult['status'] =
-      hasCommandFailure
+      acceptance?.executionError
+      || acceptance?.rows.some((row) => row.status !== 'passed')
+      || hasCommandFailure
       || hasNoChecks
       || hasHighRisk
       || (options.strict === true && hasAnyRisk)
@@ -71,21 +100,45 @@ export async function handleCheck(deps: CheckDeps, options: CheckCliOptions): Pr
 
     const result: CheckResult = {
       status,
+      acceptance,
+      verdict: acceptance && status === 'failed' ? (acceptance.executionError ? 'ERROR' : 'NEEDS_WORK') : undefined,
+      generatedAt: verification.generatedAt,
+      snapshotId: snapshot?.id,
+      configDigest: snapshot?.configDigest,
+      headSha: snapshot?.headSha,
       reviewer: 'not_run',
       fullGatePass: false,
       changedFiles: verification.changedFiles,
-      commandResults: verification.commandResults,
-      risks: verification.risks,
+      commandResults: acceptance ? verification.commandResults.map((cmd) => ({
+        ...cmd, command: sanitizeProofText(cmd.command), stdout: '', stderr: '',
+      })) : verification.commandResults,
+      risks: acceptance ? verification.risks.map((risk) => ({
+        ...risk, message: sanitizeProofText(risk.message), evidence: undefined,
+      })) : verification.risks,
       reportPath: verification.reportPath,
       nextStep: status === 'failed'
-        ? 'Fix the failing checks or risks, then re-run `wukong check`.'
-        : 'Run `wukong gate` for independent AI review and delivery verdict.',
+        ? acceptance
+          ? 'Review failed or unverified requirements and rerun the same checklist.'
+          : 'Fix the failing checks or risks, then re-run `wukong check`.'
+        : acceptance
+          ? 'Run Gate with the same checklist for independent review.'
+          : 'Run `wukong gate` for independent AI review and delivery verdict.',
     };
 
-    deps.onResult?.(result);
-    deps.stdout.write(options.json === true ? `${JSON.stringify(result, null, 2)}\n` : formatCheck(result));
-    return status === 'failed' ? 1 : 0;
+    const reportPath = acceptance && options.report
+      ? await writeReport(typeof options.report === 'string' ? options.report : 'wukong-check-report.md',
+          formatCheck(result), cwd)
+      : verification.reportPath;
+    const output = { ...result, reportPath };
+    deps.onResult?.(output);
+    deps.stdout.write(options.json ? JSON.stringify(output, null, 2) + '\n' : formatCheck(output));
+    return acceptance?.executionError ? 2 : status === 'failed' ? 1 : 0;
   } catch (error) {
+    if (options.json && (options.checklist || error instanceof ChecklistError)) {
+      deps.stdout.write(JSON.stringify({ status: 'failed', verdict: 'ERROR', reviewer: 'not_run', fullGatePass: false,
+        reason: error instanceof ChecklistError ? error.message : 'Unable to complete checks.' }) + '\n');
+      return 2;
+    }
     deps.stderr.write(`wukong check failed: ${errorMessage(error)}\n`);
     return 2;
   }
@@ -96,6 +149,8 @@ export function registerCheckCommand(parent: Command, deps?: Partial<CheckDeps>)
     .command('check')
     .description('Run deterministic project checks and risk scan offline (no AI review).')
     .option('--build', 'Include the package build script when auto-detecting commands.')
+    .option('--checklist <path>', 'Require per-item evidence from a reviewed JSON checklist (experimental).')
+    .option('--confirm <id>', 'Confirm one manual requirement for this run. Repeat for each item.', collectConfirmation, [])
     .option('--command <command>', 'Run an explicit check command. Can be repeated.', collect, [])
     .option('--report [path]', 'Write a markdown verification report. Defaults to wukong-check-report.md when no path is given.')
     .option('--timeout <seconds>', 'Per-command timeout in seconds.')
@@ -114,6 +169,8 @@ export function registerCheckCommand(parent: Command, deps?: Partial<CheckDeps>)
       }
 
       const code = await handleCheck(resolved, {
+        checklist: raw.checklist,
+        confirm: raw.confirm,
         commands: raw.command,
         includeBuild: raw.build === true,
         report: raw.report === true ? 'wukong-check-report.md' : raw.report,
@@ -125,7 +182,7 @@ export function registerCheckCommand(parent: Command, deps?: Partial<CheckDeps>)
     });
 }
 
-interface RawCheckOptions {
+interface RawCheckOptions extends AcceptanceOptions {
   readonly build?: boolean;
   readonly command?: string[];
   readonly report?: string | boolean;
@@ -164,26 +221,33 @@ function formatCheck(result: CheckResult): string {
     `Reviewer: ${result.reviewer}`,
     `Changed files: ${String(result.changedFiles.length)}`,
     'Commands:',
-    ...formatCommands(result.commandResults),
+    ...formatCommands(result),
     'Risks:',
     ...formatRisks(result.risks),
   ];
 
+  if (result.acceptance) {
+    if (result.verdict) lines.push('Verdict: ' + result.verdict);
+    lines.push('Run: ' + result.generatedAt, 'Snapshot: ' + result.snapshotId, 'Configuration: ' + result.configDigest,
+      renderAcceptance(result.acceptance));
+  }
   if (result.reportPath !== undefined) {
     lines.push(`Report: ${result.reportPath}`);
   }
   if (result.status !== 'failed') {
-    lines.push('Note: Deterministic checks only — not a full Gate PASS. Run `wukong gate` for independent review.');
+    lines.push('Note: Deterministic checks only — not a full Gate PASS. ' + result.nextStep);
   } else {
     lines.push(`Next: ${result.nextStep}`);
   }
   lines.push('');
-  return lines.join('\n');
+  return result.acceptance ? sanitizeProofText(lines.join('\n')) : lines.join('\n');
 }
 
-function formatCommands(results: CheckResult['commandResults']): string[] {
-  if (results.length === 0) return ['  none'];
-  return results.map((command) => `  ${command.status.padEnd(11)} ${command.command}`);
+function formatCommands(result: CheckResult): string[] {
+  if (result.commandResults.length === 0) return ['  none'];
+  return result.commandResults.map((cmd, index) => result.acceptance
+    ? `#${String(index + 1)} ${cmd.status} · ${cmd.command} · ${String(cmd.durationMs)}ms`
+    : `  ${cmd.status.padEnd(11)} ${cmd.command}`);
 }
 
 function formatRisks(risks: CheckResult['risks']): string[] {

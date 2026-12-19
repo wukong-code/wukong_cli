@@ -2,7 +2,7 @@
 
 > Internal engineering record — kept in Chinese. English product docs: the user guide and release notes.
 
-> 最后更新：2026-11-26（按小步 `0.2.x` 递增 + 阶段大更新跳 `0.3.0` 重整规划；`v0.2.1` 与 `v0.2.2` 已合入 `main`，`v0.2.3` 已实现待手动发布）
+> 最后更新：2026-12-19。`v0.2.1` 至 `v0.2.3` 的功能已合入 `main`。`v0.2.4` 跨 Agent 意图验收暂缓，下一步是 `v0.3.0` PR Gate。
 > 当前已发布基线：`v0.2.0`（Standalone Gate & Proof Foundation；MIT；Free + local-first + BYOK）
 > 范围：`wukong_cli` 开源本地 CLI 与核心引擎、`wukong-code` 公开分发与文档/Action；官网账号与托管 PR Gate 后端由私有 `wukong_web` 仓库维护。
 > 授权边界：本文件确定产品方向与版本规划；具体条目进入代码实施前须确认技术设计与变更范围。
@@ -20,9 +20,9 @@ Wukong Code 不与 Claude Code、Cursor、Codex 争夺“写代码主入口”�
 ```text
 任意 Coding Agent / 本地修改
   → 确定性检查（防作弊 / 防弱化）
-  → 跨 Agent 意图对齐（Intent-vs-Diff）
-  → Fresh-Context 独立审查
-  → Delivery Proof Card / PR Gate（PASS / NEEDS_WORK / ERROR）
+  → Fresh-Context 独立审查（可通过 --objective 提供任务目标）
+  → Delivery Proof Card（PASS / NEEDS_WORK / ERROR）
+  → GitHub PR 的检查状态与摘要评论（v0.3.0 开发预览）
 ```
 
 现有的 `/loop`（验收未过时自动写、查、审、修直到通过）与 `/resume`（Codex / Claude Code / Cursor / Kimi Code / Grok 会话只读导入）作为本地闭环与入口能力继续保留，并与独立验收主线打通。
@@ -74,16 +74,15 @@ Wukong Code 不与 Claude Code、Cursor、Codex 争夺“写代码主入口”�
 
 - **`wukong integrate`**：支持 `claude`（安装 Stop Hook，在未过 Gate 时将结构化阻塞原因退回自动修复）、`cursor` 与 `codex` 规则/钩子一键接入与清理。
 
-### `v0.2.4` — Intent-vs-Diff Cross-Agent Verification（预计级别：`patch`）
+### `v0.2.4` — 跨 Agent 意图验收（暂缓）
 
-- **Intent-vs-Diff 跨 Agent 意图对齐验收**：`wukong gate --from-session [claude|codex|cursor|kimi|grok]` 与 `--issue` / `--pr`，复用五来源本地会话解析能力提取用户需求与约束，核对真实 `git diff` 与 checks，抓出遗漏需求与伪通过。
+在三个真实任务的对照中，逐项验收与现有 `gate --objective` 发现了相同的遗漏，且对一份原提交给出了更严格的判定。保留现有 Gate 行为，暂缓五种会话来源及 Issue/PR 意图导入。实验结果和重评条件见[版本决策记录](docs/design/0.3.0-pr-gate.md#024-暂缓依据)。
 
-### `v0.3.0` — CI Gate, Official GitHub Action & Distribution Slimming（预计级别：`minor` 大版本跳跃）
+### `v0.3.0` — PR Gate 与官方 GitHub Action（开发预览，预计 `minor`）
 
-目标：完成 GitHub PR 原生 CI 闭环、发布面瘦身与全球化开发者文档升级。
+先用手填清单对照失败、修复和缺证据三种结果，手动分享脱敏卡片。保留 Action 预览，待复用验证后再扩展。本地已回放真实 PR，GitHub 上的 Check 和评论写回待实测。先用 `wukong gate --ci` 按 PR 的 base/head 提交执行检查和独立审查，再由官方开源 Action 更新对应提交的 Check 状态与同一条脱敏 Proof Card 评论。验收场景见[0.3.0 版本规划](docs/design/0.3.0-pr-gate.md)。
 
-- **`wukong gate --ci` 与官方开源 GitHub Action（`wukong-code/gate-action@v1`）**：扩展 PR `base..head` diff 范围与标准退出码，提供 5 行 YAML 接入与幂等 PR Proof Card 评论。
-- **分发瘦身（结构变更）**：将已冻结的 `apps/vis` 与 `dist-web` 移出默认 CLI/CI 分发包；精简公开文档站为英文优先的路线 A 集成指南，并配合官网更新生态着陆页。
+同期保留默认分发包瘦身（移出已冻结的 `apps/vis` 与 `dist-web`）、英文接入指南及官网生态着陆页的原有规划，优先验证 PR Gate。
 
 ### `v0.4.0` — Cloud PR Gate & Team Policy Sync（预计级别：`minor`）
 

@@ -1,12 +1,53 @@
 # Wukong Code User Guide
 
-> Scope: the current `wukong_cli`; stable binary is `v0.1.2`.
-> Updated: 2026-10-24.
-> Idea: give Wukong a goal and let it loop through Goal → Write → Check → Review → Fix until no blocking finding remains.
-> Version boundary: `0.1.2` keeps the free, local-first, BYOK Trusted Local Loop and publishes the CLI source under MIT. Full multi-layer coverage schema, direct-shell content/PATH attestation, and a price database remain deferred. There is no paid plan, subscription entitlement, team policy, or PR-gate commitment.
+The [v0.2.0 stable release](releases/0.2.0.md) supports local `check`, `gate` and `summary`. The PR workflow below requires a 0.3.0 preview build.
 
-See the [0.1.2 release notes](releases/0.1.2.md) for features, the local Web stub,
-verification evidence, and the release integrity contract.
+## Required evidence (0.3.0 development preview)
+
+In a trusted repository with dependencies installed, preview configuration with `wukong init --dry-run`. It does not write project settings, execute scripts or probe a model. Run `wukong init` when ready. Review the commands in `.wukong/checks.json`. The v0.2.0 download supports actual initialization only.
+
+Agree on the task, conditions and expected results. Save the following example as `.wukong/acceptance.json` inside the workspace. It expects an existing `npm test` check. Checklist strings only identify commands already selected for this run.
+
+```json
+{
+  "version": 1,
+  "task": "Verify login",
+  "required": [
+    { "id": "L1", "requirement": "Valid password allows login", "command": "npm test" },
+    { "id": "M1", "requirement": "Mobile layout reviewed", "manual": true }
+  ]
+}
+```
+
+Have your trusted test print exactly one line to stdout per ID after its assertion, e.g. `WUKONG_EVIDENCE L1 PASS`, `WUKONG_EVIDENCE L1 FAIL` or `WUKONG_EVIDENCE L1 SKIP`. Multiple IDs can share a command. Missing, ambiguous, skipped or unmatched results block acceptance. Timeouts, unavailable commands and the reserved runner exit code 2 indicate execution errors. Review changes to the tests themselves.
+
+```sh
+export WUKONG_CODE_EXPERIMENTAL_ACCEPTANCE=1
+wukong check --checklist .wukong/acceptance.json
+```
+
+Local scripts may access the network. Check runs without AI review. Add `--report ../check.md` for a local report. The first run returns 1 until M1 is confirmed. After inspecting mobile layout, confirm M1 for this run only. Automated requirements cannot be confirmed manually. Confirm provider, cost and data destination before sending the task, evidence and review context to a reviewer.
+
+```sh
+wukong gate --checklist .wukong/acceptance.json --confirm M1 --summary
+```
+
+Full PASS requires all mandatory evidence, project checks, risk policy and fresh review. Missing or failed items produce NEEDS_WORK. Execution failures produce ERROR. Inspect changes to tests and acceptance rules separately. Share only the reviewed card. Rerun after changes to code, rules, checklist or objective. Compare a new objective with the original `--objective` via `wukong summary --run <runId> --objective "<current goal>"`. Stale cards are historical. Never fall back to a previous success after a failure.
+
+## Review committed PR changes (preview)
+
+Use a clean checkout of the PR head with full history, dependencies and a configured reviewer.
+Supply the full base and head commit IDs from the pull request.
+
+```sh
+WUKONG_CODE_EXPERIMENTAL_PR_GATE=1 wukong gate --ci \
+  --base "$BASE_SHA" --head "$HEAD_SHA" --summary
+```
+
+The diff spans the merge base through the head. Exit codes are 0 for PASS, 1 for NEEDS_WORK and 2 for ERROR.
+See the [Action guide](https://github.com/wukong-code/wukong-code/blob/main/docs/pr-gate.md) for permissions and a real PR replay.
+
+## Telemetry
 
 For the telemetry wire fields, the single endpoint, the local 7-day failure queue,
 and how to opt out, see the [CLI telemetry contract](operations/cli-telemetry.md).

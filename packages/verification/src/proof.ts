@@ -5,6 +5,8 @@ import { runScan } from './scan';
 import { selectVerificationCommands } from './scripts';
 import { createWorkspaceSnapshot, workspaceSnapshotMatches } from './snapshot';
 import type {
+  GitInspection,
+  PrRange,
   ScanResult,
   VerificationCommand,
   VerificationResult,
@@ -16,6 +18,7 @@ import { runVerification } from './verify';
 export type ProofStatus = 'passed' | 'blocked';
 
 export interface ProofOptions {
+  readonly prGit?: GitInspection;
   readonly cwd?: string;
   readonly commands?: readonly string[];
   /** Exact frozen selection. An empty array intentionally means no commands. */
@@ -29,6 +32,7 @@ export interface ProofOptions {
 }
 
 export interface ProofResult {
+  readonly range?: PrRange;
   readonly status: ProofStatus;
   readonly cwd: string;
   readonly generatedAt: string;
@@ -102,6 +106,7 @@ export async function runProof(options: ProofOptions = {}): Promise<ProofResult>
     summary,
     recommendation,
     reasonCode: reasonCodeFrom(status, blockers),
+    range: snapshot.git.range,
     snapshotId: snapshot.id,
     workspaceFingerprint: {
       headSha: snapshot.headSha,
@@ -130,7 +135,7 @@ async function runProofAttempt(cwd: string, options: ProofOptions): Promise<{
         commands: options.commands,
       })
     : [...options.selectedCommands];
-  const snapshot = await createWorkspaceSnapshot({ cwd, commands: selectedCommands });
+  const snapshot = await createWorkspaceSnapshot({ cwd, commands: selectedCommands, git: options.prGit });
   const rawVerification = await runVerification({
     cwd,
     selectedCommands,
@@ -140,7 +145,7 @@ async function runProofAttempt(cwd: string, options: ProofOptions): Promise<{
     signal: options.signal,
   });
   const scan = await runScan({ cwd, snapshot, writeReport: false });
-  const after = await createWorkspaceSnapshot({ cwd, commands: selectedCommands });
+  const after = await createWorkspaceSnapshot({ cwd, commands: selectedCommands, git: options.prGit });
   return { snapshot, after, rawVerification, scan };
 }
 

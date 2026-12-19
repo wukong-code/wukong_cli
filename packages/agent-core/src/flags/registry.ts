@@ -28,6 +28,22 @@ export const FLAG_DEFINITIONS = [
     default: false,
     surface: 'both',
   },
+  {
+    id: 'pr_gate',
+    title: 'Pull request gate',
+    description: 'Review a committed pull request range in CI.',
+    env: 'WUKONG_CODE_EXPERIMENTAL_PR_GATE',
+    default: false,
+    surface: 'core',
+  },
+  {
+    id: 'acceptance',
+    title: 'Required evidence',
+    description: 'Bind checklist requirements to current check results.',
+    env: 'WUKONG_CODE_EXPERIMENTAL_ACCEPTANCE',
+    default: false,
+    surface: 'core',
+  },
 ] as const satisfies readonly FlagDefinitionInput[];
 
 /** Literal union of registered flag ids. */

@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 
 import {
+  canonicalDigest,
   createWorkspaceSnapshot,
   inspectGit,
   renderDeliveryProofCard,
@@ -12,6 +13,7 @@ import {
 import { resolveWukongHome } from '@wukong/wukong-sdk';
 import type { Command } from 'commander';
 
+import { checklistMatches } from '#/cli/lib/acceptance';
 import { listGateRuns, readGateRun } from '#/cli/lib/gate-run-store';
 import { listLoopRunsForSummary, type LoopRunRecord } from '#/cli/lib/loop-run-store';
 
@@ -21,6 +23,7 @@ interface WritableLike {
 
 export interface SummaryCliOptions {
   readonly cwd?: string;
+  readonly objective?: string;
   readonly runId?: string;
   readonly out?: string;
   readonly force?: boolean;
@@ -76,13 +79,25 @@ export async function handleSummary(
     }
 
     const git = await deps.inspectGit(cwd);
-    const snapshot = git.isRepo
+    const snapshot = git.isRepo || target.fingerprint
       ? await deps.createSnapshot({ cwd, commands: [], git })
       : undefined;
     const currentHeadSha = snapshot?.headSha;
     const currentDirty = git.changedFiles.length > 0;
     const sanitized = sanitizeGateRunRecord(target, homeDir);
+    const scopeChanged = Boolean(
+      target.workspaceIdentityDigest !== workspaceIdentity.workspaceIdentityDigest ||
+      (!target.fingerprint && target.git.dirty) ||
+      (target.fingerprint && (
+        target.fingerprint.headSha !== currentHeadSha ||
+        target.fingerprint.configDigest !== snapshot?.configDigest ||
+        (!target.git.range && target.fingerprint.inputDigest !== snapshot?.inputDigest)
+      )) ||
+      (target.acceptance && !await checklistMatches(cwd, target.acceptance.path, target.acceptance.digest)) ||
+      (options.objective !== undefined && canonicalDigest('objective/v1', options.objective) !== target.objectiveDigest)
+    );
     const markdown = renderDeliveryProofCard(sanitized, {
+      scopeChanged,
       currentHeadSha,
       currentDirty,
       homeDir,
@@ -115,7 +130,7 @@ export async function handleSummary(
     const dirtyDrifted = currentDirty && !sanitized.git.dirty;
     const summaryResult: SummaryResult = {
       record: sanitized,
-      stale: headDrifted || dirtyDrifted,
+      stale: scopeChanged || headDrifted || dirtyDrifted,
       outPath: options.out,
       markdown,
     };
@@ -137,12 +152,14 @@ export function registerSummaryCommand(parent: Command, deps?: Partial<SummaryDe
   parent
     .command('summary')
     .description('Render a sanitized PR-ready Markdown Delivery Proof Card from a previous gate or loop run.')
+    .option('--objective <text>', 'Mark the card stale if the intended objective differs.')
     .option('--run <runId>', 'Render summary for a specific gate or loop run ID.')
     .option('--out <path>', 'Write the Markdown Delivery Proof Card to this path.')
     .option('--force', 'Allow overwriting an existing --out file.', false)
     .option('--json', 'Print the sanitized record and Markdown summary as JSON.', false)
     .action(async (raw: RawSummaryOptions) => {
       const code = await handleSummary(resolveSummaryDeps(deps), {
+        objective: raw.objective,
         runId: raw.run,
         out: raw.out,
         force: raw.force === true,
@@ -153,6 +170,7 @@ export function registerSummaryCommand(parent: Command, deps?: Partial<SummaryDe
 }
 
 interface RawSummaryOptions {
+  readonly objective?: string;
   readonly run?: string;
   readonly out?: string;
   readonly force?: boolean;

@@ -2,7 +2,7 @@
 
 > Internal engineering record — kept in Chinese. English product docs: the user guide and release notes.
 
-> 最后更新：2026-11-25
+> 最后更新：2026-12-08
 > 当前已发布基线：`v0.2.0`（Standalone Gate & Proof Foundation，MIT 开源版）
 > 方向真相源：[ROADMAP.md](ROADMAP.md)（PLG 全球化 + 路线 A：跨 Agent 独立验收与交付门禁层；小步功能与 fix 走 `0.2.x` 递增，跨仓库生态/结构大更新跳 `0.3.0`）。
 > Web 侧任务见 `wukong_web/TODO.md`。本文件记录各版本待办，实施前按既定技术设计核对边界。
@@ -19,21 +19,23 @@
 - [x] **内置本地 MCP Server `wukong mcp`**：复用 `@modelcontextprotocol/sdk` 实现 stdio MCP Server，暴露 `wukong_check`、`wukong_gate`、`wukong_summary` 工具供 Cursor / Claude Code / Codex / Windsurf 直接调用
 - [ ] **按需手动触发 Release**：小版本默认仅提交与推送，不自动发布；是否打 tag 并执行六平台发布由维护者手动决定
 
-## `v0.2.3` — Agent Ecosystem Integration（Now）
+## `v0.2.3` — Agent Ecosystem Integration（Merged to main, pending manual release）
 
 - [x] **主流 Agent 原生集成 `wukong integrate`**：支持 `claude`（Stop Hook 未过 Gate 自动退回结构化阻塞原因修复）、`cursor`（MCP + Rules）与 `codex`（规则/钩子）的一键配置、状态校验与清理
 - [ ] **按需手动触发 Release**：小版本默认仅提交与推送，不自动发布；是否打 tag 并执行六平台发布由维护者手动决定
 
-## `v0.2.4` — Intent-vs-Diff Cross-Agent Verification（Next）
+## `v0.2.4` — 跨 Agent 意图验收（暂缓）
 
-- [ ] **Intent-vs-Diff 跨 Agent 意图对齐验收**：支持 `wukong gate --from-session [claude|codex|cursor|kimi|grok]` 与 `--issue` / `--pr`，对照真实 `git diff` 与 checks 抓出遗漏需求与伪通过
+五来源会话导入、Issue/PR 意图提取和逐项验收留待复评。当前继续使用 `gate --objective`。见[实验依据与重评条件](docs/design/0.3.0-pr-gate.md#024-暂缓依据)。
 
-## `v0.3.0` — CI Gate, Official GitHub Action & Distribution Slimming（Major Milestone）
+## `v0.3.0` — PR Gate 与官方 GitHub Action（开发预览）
 
-- [ ] **CI Diff 范围与结构化模式 `wukong gate --ci`**：扩展 `inspectGit` 与 `gate` 支持 `--base` / `--head` diff 范围与标准 CI 退出码
+先验收 [PR Gate 的提交范围、Check 状态和 Proof Card](docs/design/0.3.0-pr-gate.md)，再处理同期分发与文档事项。
+
+- [x] **CI Diff 范围与结构化模式 `wukong gate --ci`**：扩展 `inspectGit` 与 `gate` 支持 `--base` / `--head` diff 范围与标准 CI 退出码
+- [ ] **官方开源 GitHub Action**：分发仓库 `wukong-code/wukong-code` 已有本地实现，待在真实 PR 验收同一条 Proof Card 评论与当前提交的 Check 状态
 - [ ] **分发瘦身（结构变更）**：将已冻结的 `apps/vis` 与 `dist-web` 移出默认 CLI/SEA/npm 分发包，显著降低二进制体积与构建耗时
-- [ ] **官方开源 GitHub Action（`wukong-code/gate-action@v1`）**：5 行 YAML 接入 PR，维护幂等 Proof Card 评论与 Check 状态
-- [ ] **公开文档与冷启动发布面收口**：清理公开文档站为英文优先集成指南（Hook / MCP / Intent-vs-Diff / GitHub Action），并配合 `wukong_web` 上线生态着陆页与 `post-build.mjs` `@vercel/og` 路径规范化
+- [ ] **公开文档与冷启动发布面收口**：清理公开文档站为英文优先集成指南（Hook / MCP / PR Gate GitHub Action），并配合 `wukong_web` 上线生态着陆页与 `post-build.mjs` `@vercel/og` 路径规范化
 
 ## `v0.4.0` — Cloud PR Gate & Team Policy Sync（Later）
 

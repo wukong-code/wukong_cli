@@ -42,6 +42,18 @@ const GateReviewerSummarySchema = z.object({
 
 export const GateRunRecordSchema: z.ZodType<GateRunRecord> = z.object({
   schemaVersion: z.literal(1),
+  objectiveDigest: z.string().optional(),
+  fingerprint: z.object({
+    inputDigest: z.string(), configDigest: z.string(), headSha: z.string().optional(),
+  }).optional(),
+  acceptance: z.object({
+    task: z.string(), path: z.string(), digest: z.string(),
+    testsChanged: z.boolean(), rulesChanged: z.boolean(), executionError: z.boolean(),
+    rows: z.array(z.object({
+      id: z.string(), requirement: z.string(), evidence: z.string(),
+      status: z.enum(['passed', 'failed', 'unverified']),
+    })),
+  }).optional(),
   runId: z.string().min(1),
   source: z.enum(['gate', 'loop']),
   generatedAt: z.string().min(1),
@@ -49,6 +61,11 @@ export const GateRunRecordSchema: z.ZodType<GateRunRecord> = z.object({
   workspaceName: z.string().min(1),
   objective: z.string().optional(),
   git: z.object({
+    range: z.object({
+      baseSha: z.string(),
+      headSha: z.string(),
+      mergeBaseSha: z.string(),
+    }).optional(),
     isRepo: z.boolean(),
     headSha: z.string().optional(),
     dirty: z.boolean(),

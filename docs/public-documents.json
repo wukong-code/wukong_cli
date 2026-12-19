@@ -27,6 +27,7 @@
   "docs/design/0.1.3-delivery-acceptance-pilot.md",
   "docs/design/0.2.0-bounded-parallel-loop.md",
   "docs/design/0.2.0-local-loop-supervisor.md",
+  "docs/design/0.3.0-pr-gate.md",
   "docs/design/cross-agent-resume.md",
   "docs/design/design.md",
   "docs/design/pixel-mascot.md",

@@ -306,3 +306,32 @@ describe('handleSummary', () => {
     process.exitCode = undefined;
   });
 });
+
+it('invalidates a card when a dirty tracked file changes again on the same commit', async () => {
+  const cwd = await makeTempDir('summary-drift-');
+  const homeDir = await makeTempDir('home-');
+  const git = (...args: string[]) => execFileAsync('git', args, { cwd });
+  await git('init', '-q');
+  await writeFile(join(cwd, 'app.ts'), 'one');
+  await git('add', 'app.ts');
+  await git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-qm', 'base');
+  await writeFile(join(cwd, 'app.ts'), 'two');
+  const snap = await createWorkspaceSnapshot({ cwd });
+  const identity = await resolveWorkspaceIdentity(cwd);
+  await saveGateRun({
+    schemaVersion: 1, source: 'gate', generatedAt: new Date().toISOString(), runId: 'drift',
+    workspaceName: 'test', workspaceIdentityDigest: identity.workspaceIdentityDigest,
+    git: { isRepo: true, dirty: true, changedFileCount: 1, headSha: snap.headSha },
+    snapshotId: snap.id, fingerprint: snap, status: 'PASS', reasonCode: 'passed', summary: 'OK',
+    checks: [], reviewer: { status: 'passed' }, reviewPolicyLoaded: false, risks: [],
+    findings: [], nextSteps: [], uncoveredItems: [],
+  }, homeDir);
+  for (const [value, stale] of [['two', false], ['three', true]] as const) {
+    await writeFile(join(cwd, 'app.ts'), value);
+    const stdout = writable();
+    expect(await handleSummary(makeDeps({ cwd, homeDir, stdout }), { json: true })).toBe(0);
+    const result = JSON.parse(stdout.chunks.join(''));
+    expect(result.stale).toBe(stale);
+    expect(result.markdown.includes('STALE')).toBe(stale);
+  }
+});

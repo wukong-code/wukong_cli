@@ -381,6 +381,8 @@ micro_compaction = false
     expect(features).toEqual([
       expect.objectContaining({ id: 'micro_compaction', enabled: false }),
       expect.objectContaining({ id: 'role_profiles', enabled: false }),
+      expect.objectContaining({ id: 'pr_gate', enabled: false }),
+      expect.objectContaining({ id: 'acceptance', enabled: false }),
     ]);
   });
 

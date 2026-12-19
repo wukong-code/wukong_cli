@@ -1,12 +1,52 @@
 # Wukong Code 用户指南
 
-> 适用范围: 当前 `wukong_cli`；stable binary 为 `v0.1.2`
-> 更新时间: 2026-10-23（同步 telemetry 源码契约；stable 功能边界不变）
-> 定位: 给 Wukong 一个目标，通过 Goal → Write → Check → Review → Fix 循环直到没有 blocking finding。
-> 版本边界: `0.1.2` 延续 Free、local-first、BYOK 的 Trusted Local Loop，并增加可靠性与信任边界修复。完整多层 coverage schema、direct-shell content/PATH attestation 和价格数据库已后移。当前没有付费计划、订阅 entitlement、团队规则或 PR gate 承诺。
+稳定版 [v0.2.0](releases/0.2.0.md) 支持本地 `check`、`gate` 与 `summary`。以下 PR 功能需要 0.3.0 预览构建。
 
-`0.1.1` 的功能、Web stub 使用方式、验证证据与发布完整性合同见
-[0.1.1 Reliability And Trust Boundary](releases/0.1.1.md)。
+## 必选验收证据（0.3.0 开发预览）
+
+在已安装依赖的可信仓库用 `wukong init --dry-run` 预览要创建或保留的文件与命令。它不会写项目配置、运行检查或探测模型。确认后运行 `wukong init`，逐条核对 `.wukong/checks.json`。公开 v0.2.0 只支持实际初始化。
+
+人工确认任务、测试条件与预期，保存为工作区内的 `.wukong/acceptance.json`。下例要求现有检查包含 `npm test`。清单只匹配命令，不执行清单文本。
+
+```json
+{
+  "version": 1,
+  "task": "Verify login",
+  "required": [
+    { "id": "L1", "requirement": "Valid password allows login", "command": "npm test" },
+    { "id": "M1", "requirement": "Mobile layout reviewed", "manual": true }
+  ]
+}
+```
+
+让受信任的测试在断言完成后向标准输出单独打印一行 `WUKONG_EVIDENCE L1 PASS`。失败打印 `WUKONG_EVIDENCE L1 FAIL`，跳过打印 `WUKONG_EVIDENCE L1 SKIP`。多项可绑定同一命令，每个 ID 只输出一次。未匹配、重复、缺失或跳过均不放行。超时、命令不可用或约定的执行错误退出码 2 归为 ERROR。测试本身的可信度仍需人工检查。
+
+```sh
+export WUKONG_CODE_EXPERIMENTAL_ACCEPTANCE=1
+wukong check --checklist .wukong/acceptance.json
+```
+
+项目脚本可能联网。check 不调用独立模型，可加 `--report ../check.md` 输出检查报告。首次运行未确认 M1 会返回 1。实际检查移动端后才能为本次运行传入 `--confirm M1`，不能确认自动项。审查前确认服务商、数据目的地与费用。清单任务和判定会进入审查上下文。
+
+```sh
+wukong gate --checklist .wukong/acceptance.json --confirm M1 --summary
+```
+
+只有本次必选项、项目检查、风险策略与独立审查均通过才给完整 PASS。检查失败或缺证据返回 NEEDS_WORK，执行错误返回 ERROR。报告单列测试与验收条件变更。审阅后只分享脱敏卡片，勿分享原始输出。代码、清单、规则或目标改变后重新运行。用 `wukong summary --run <runId> --objective "<当前目标>"` 对比原 `--objective`，过期卡片仅供回顾。失败时不能用历史卡片替代本次结果。
+
+## 验收已提交的 PR 改动（预览）
+
+在干净的 PR head 上准备完整 Git 历史、项目依赖和 Reviewer，传入 PR 两端的完整提交 ID。
+
+```sh
+WUKONG_CODE_EXPERIMENTAL_PR_GATE=1 wukong gate --ci \
+  --base "$BASE_SHA" --head "$HEAD_SHA" --summary
+```
+
+审查范围从共同祖先到 head。退出码 0 表示通过，1 表示需要修改，2 表示验收未完成。
+[英文 Action 指南](https://github.com/wukong-code/wukong-code/blob/main/docs/pr-gate.md) 包含权限设置和真实 PR 回放。
+
+## 使用统计
 
 CLI telemetry 的现有 wire fields、唯一 endpoint、本地 7 天失败队列和 opt-out 方式见
 [CLI telemetry contract](operations/cli-telemetry.md)。接收端源码只保留随机安装 ID、

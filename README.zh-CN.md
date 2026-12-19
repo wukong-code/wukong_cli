@@ -13,13 +13,23 @@ wukong --version
 
 ## 开始使用
 
-在项目中初始化检查与模型连通性，再运行离线快检或独立验收门禁：
+在信任且已安装依赖的项目中运行。初始化会生成配置，只有显式使用 `--test-provider` 才会测试连接。
 
 ```sh
 cd your-project
 wukong init
+```
+
+先检查 `.wukong/checks.json` 中的命令。项目脚本可能联网，本地检查不调用 AI 审查。
+
+```sh
 wukong check
-wukong gate
+```
+
+确认模型服务商、数据去向和费用后，单独运行完整审查。失败时不要用历史卡片替代本次结果。
+
+```sh
+wukong gate --summary
 ```
 
 也可以直接配置 provider 后进入交互式 TUI：
@@ -35,7 +45,7 @@ wukong
 /loop 为注册表单增加输入校验
 ```
 
-Wukong 会修改代码、运行仓库自己的检查、审查结果，并修复阻塞问题。Gate 或 Loop
+Loop 会修改代码、运行仓库自己的检查、审查结果，并修复阻塞问题。Gate 或 Loop
 最终会给出清晰的 `PASS`、`NEEDS_WORK` 或 `ERROR`，并可通过 `wukong summary`
 生成脱敏 PR 交付证明卡（Delivery Proof Card）。
 

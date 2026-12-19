@@ -3,13 +3,18 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
 import {
+  PrRangeError,
   WorkspaceChangedError,
   buildStandaloneGateReviewPrompt,
+  canonicalDigest,
+  renderAcceptance,
   createGateRunId,
   createWorkspaceSnapshot,
   deterministicBlockReasons,
   evaluateStandaloneGateDecision,
   inspectGit,
+  inspectPrRange,
+  isSecretFilePath,
   parseStandaloneReviewerVerdict,
   redactCommand,
   renderDeliveryProofCard,
@@ -39,6 +44,8 @@ import {
 } from '@wukong/wukong-sdk';
 import type { Command } from 'commander';
 
+import { ChecklistError, collectConfirmation, readChecklist, type AcceptanceOptions } from '#/cli/lib/acceptance';
+
 import { saveGateRun } from '#/cli/lib/gate-run-store';
 import { createWukongCodeHostIdentity } from '#/cli/version';
 
@@ -62,7 +69,13 @@ export type GateReviewerExecutor = (input: {
   readonly text: string;
 }>;
 
-export interface GateCliOptions {
+interface RangeOptions extends AcceptanceOptions {
+  readonly ci?: boolean;
+  readonly base?: string;
+  readonly head?: string;
+}
+
+export interface GateCliOptions extends RangeOptions {
   readonly cwd?: string;
   readonly objective?: string;
   readonly reviewer?: GateReviewerBackend;
@@ -95,10 +108,31 @@ export interface GateDeps {
   readonly onResult?: (record: GateRunRecord) => void;
 }
 
+async function resolvePrGit(cwd: string, homeDir: string | undefined, options: RangeOptions) {
+  if (!options.ci) {
+    if (options.base !== undefined || options.head !== undefined) {
+      throw new PrRangeError('invalid_range', '--base and --head require --ci.');
+    }
+    return undefined;
+  }
+  const harness = createWukongHarness({ homeDir, identity: createWukongCodeHostIdentity() });
+  try {
+    const features = await harness.getExperimentalFeatures();
+    if (!features.some((feature) => feature.id === 'pr_gate' && feature.enabled)) {
+      throw new PrRangeError('pr_gate_disabled', 'Enable WUKONG_CODE_EXPERIMENTAL_PR_GATE=1 for --ci.');
+    }
+  } finally {
+    await harness.close();
+  }
+  return inspectPrRange(cwd, options.base, options.head);
+}
+
 export async function handleGate(deps: GateDeps, options: GateCliOptions): Promise<number> {
   try {
     const cwd = resolve(options.cwd ?? deps.cwd());
     const homeDir = deps.homeDir();
+    const checklist = await readChecklist(cwd, options, homeDir);
+    const prGit = await resolvePrGit(cwd, homeDir, options);
     const workspaceIdentity = await deps.resolveWorkspaceIdentity(cwd);
     const workspaceName = basename(workspaceIdentity.canonicalRealpath) || 'workspace';
     const selectedCommands = await deps.selectCommands({
@@ -119,7 +153,8 @@ export async function handleGate(deps: GateDeps, options: GateCliOptions): Promi
         strict: options.strict === true,
         timeoutMs: commandTimeoutMs,
         writeReport: false,
-        retryOnWorkspaceChange: true,
+        prGit,
+        retryOnWorkspaceChange: !prGit && !checklist,
       });
     } catch (error) {
       if (isWorkspaceChangedError(error)) {
@@ -141,7 +176,7 @@ export async function handleGate(deps: GateDeps, options: GateCliOptions): Promi
           snapshotId: 'workspace-changed',
           status: 'ERROR',
           reasonCode: 'workspace_changed',
-          summary: 'Workspace changed while verification was running twice; no verdict was produced.',
+          summary: 'Workspace changed during verification. No verdict was produced.',
           checks: [],
           risks: [],
           reviewer: {
@@ -166,15 +201,32 @@ export async function handleGate(deps: GateDeps, options: GateCliOptions): Promi
       throw error;
     }
 
-    const git = await deps.inspectGit(cwd);
+    const git = prGit ?? await deps.inspectGit(cwd);
     const reviewPolicyText = await readOptionalReviewPolicy(cwd);
     const reviewPolicyLoaded =
       reviewPolicyText !== undefined && reviewPolicyText.trim().length > 0;
     const strict = options.strict === true;
     const deterministic = deterministicBlockReasons(proof, strict);
 
+    const acceptance = checklist?.evaluate(proof.verification);
+    const missing = acceptance?.rows.filter((row) => row.status !== 'passed') ?? [];
+    await checklist?.assertCurrent();
     let evaluation;
-    if (deterministic.blocked) {
+    if (acceptance && (missing.length > 0 || acceptance.executionError)) {
+      const failed = missing.some((row) => row.status === 'failed');
+      evaluation = {
+        status: acceptance.executionError ? 'ERROR' as const : 'NEEDS_WORK' as const,
+        reasonCode: acceptance.executionError ? 'check_error' : failed ? 'requirement_failed' : 'missing_evidence',
+        summary: acceptance.executionError ? 'A check could not run to completion.' : 'Required evidence is incomplete or failed.',
+        reviewer: { status: 'not_run' as const },
+        findings: [],
+        uncoveredItems: [
+          ...missing.map((row) => row.id + ' ' + row.status + ' · ' + row.evidence),
+          'Independent review skipped because required checks did not pass.',
+        ],
+        nextSteps: ['Resolve the listed requirements and repeat the same checklist.'],
+      };
+    } else if (deterministic.blocked) {
       evaluation = evaluateStandaloneGateDecision({
         proof,
         strict,
@@ -182,7 +234,7 @@ export async function handleGate(deps: GateDeps, options: GateCliOptions): Promi
       });
     } else {
       const prompt = buildStandaloneGateReviewPrompt({
-        objective: options.objective,
+        objective: [options.objective, acceptance && renderAcceptance(acceptance)].filter(Boolean).join('\n') || undefined,
         reviewPolicyText,
         git,
         proof,
@@ -190,6 +242,10 @@ export async function handleGate(deps: GateDeps, options: GateCliOptions): Promi
 
       let reviewerOutcome: StandaloneReviewerOutcome;
       try {
+        if (prGit && (prompt.diffTruncated || prompt.skippedSecretFiles.length > 0 ||
+          prGit.changedFiles.some((file) => isSecretFilePath(file.path)))) {
+          throw new PrRangeError('incomplete_diff', 'The complete PR diff could not be supplied for review.');
+        }
         const response = await deps.runReviewer({
           reviewer: options.reviewer,
           modelAlias: options.model,
@@ -200,6 +256,7 @@ export async function handleGate(deps: GateDeps, options: GateCliOptions): Promi
         const afterSnapshot = await deps.createSnapshot({
           cwd,
           commands: selectedCommands,
+          git: prGit,
         });
         if (afterSnapshot.id !== proof.snapshotId) {
           reviewerOutcome = {
@@ -248,7 +305,11 @@ export async function handleGate(deps: GateDeps, options: GateCliOptions): Promi
       });
     }
 
+    await checklist?.assertCurrent();
     const rawRecord: GateRunRecord = {
+      acceptance,
+      fingerprint: proof.workspaceFingerprint,
+      objectiveDigest: canonicalDigest('objective/v1', options.objective ?? ''),
       schemaVersion: 1,
       runId: createGateRunId(proof.snapshotId, deps.now()),
       source: 'gate',
@@ -259,7 +320,8 @@ export async function handleGate(deps: GateDeps, options: GateCliOptions): Promi
       git: {
         isRepo: git.isRepo,
         headSha: proof.workspaceFingerprint.headSha,
-        dirty: git.changedFiles.length > 0,
+        range: git.range,
+        dirty: !prGit && git.changedFiles.length > 0,
         changedFileCount: git.changedFiles.length,
       },
       snapshotId: proof.snapshotId,
@@ -289,6 +351,19 @@ export async function handleGate(deps: GateDeps, options: GateCliOptions): Promi
     if (record.status === 'NEEDS_WORK') return 1;
     return 2;
   } catch (error) {
+    if (options.ci || options.checklist !== undefined || error instanceof ChecklistError || error instanceof PrRangeError) {
+      const reasonCode = error instanceof PrRangeError ? error.code : 'gate_error';
+      const summary = error instanceof PrRangeError || error instanceof ChecklistError ? error.message : 'Unable to complete the gate.';
+      if (options.json) {
+        deps.stdout.write(`${JSON.stringify({
+          schemaVersion: 1, status: 'ERROR', reasonCode, summary,
+          reviewer: { status: 'not_run' }, checks: [], uncoveredItems: [summary],
+        })}\n`);
+      } else {
+        deps.stderr.write(`ERROR (${reasonCode}): ${summary}\n`);
+      }
+      return 2;
+    }
     deps.stderr.write(`wukong gate failed: ${errorMessage(error)}\n`);
     return 2;
   }
@@ -298,12 +373,17 @@ export function registerGateCommand(parent: Command, deps?: Partial<GateDeps>): 
   parent
     .command('gate')
     .description('Run the standalone verification & fresh-context review gate (PASS / NEEDS_WORK / ERROR).')
+    .option('--ci', 'Review committed PR changes in a clean checkout (experimental).')
+    .option('--base <sha>', 'Full PR base commit SHA for --ci.')
+    .option('--head <sha>', 'Full PR head commit SHA for --ci. Must equal HEAD.')
     .option('--objective <text>', 'Optional task objective for independent review.')
     .option(
       '--reviewer <backend>',
       'Reviewer backend: auto, provider, claude, codex, or gemini. Defaults to auto (configured provider, else installed local CLI).',
     )
     .option('-m, --model <alias>', 'Reviewer model alias override. Defaults to default_model in config.toml.')
+    .option('--checklist <path>', 'Require per-item evidence from a reviewed JSON checklist (experimental).')
+    .option('--confirm <id>', 'Confirm one manual requirement for this run. Repeat for each item.', collectConfirmation, [])
     .option('--command <command>', 'Run an explicit check command. Can be repeated.', collect, [])
     .option('--build', 'Include package build scripts when auto-detecting checks.', false)
     .option('--timeout <seconds>', 'Per-command timeout in seconds.')
@@ -345,9 +425,14 @@ export function registerGateCommand(parent: Command, deps?: Partial<GateDeps>): 
       }
 
       const code = await handleGate(resolved, {
+        ci: raw.ci,
+        base: raw.base,
+        head: raw.head,
         objective: raw.objective,
         reviewer,
         model: raw.model,
+        checklist: raw.checklist,
+        confirm: raw.confirm,
         commands: raw.command,
         includeBuild: raw.build === true,
         timeoutSeconds,
@@ -361,7 +446,7 @@ export function registerGateCommand(parent: Command, deps?: Partial<GateDeps>): 
     });
 }
 
-interface RawGateOptions {
+interface RawGateOptions extends RangeOptions {
   readonly objective?: string;
   readonly reviewer?: string;
   readonly model?: string;
@@ -522,6 +607,10 @@ function formatHumanGateOutput(record: GateRunRecord, savedSummaryPath?: string)
     formatReviewerLine(record),
   ];
 
+  if (record.git.range !== undefined) {
+    lines.push(`PR: ${record.git.range.baseSha} → ${record.git.range.headSha}`);
+  }
+  if (record.acceptance) lines.push(renderAcceptance(record.acceptance));
   if (record.findings.length > 0) {
     lines.push('', 'Findings:');
     for (const finding of record.findings) {
@@ -602,6 +691,9 @@ function classifyReviewerError(error: unknown): {
   readonly errorCode: string;
   readonly message: string;
 } {
+  if (error instanceof PrRangeError) {
+    return { errorCode: error.code, message: error.message };
+  }
   if (error instanceof CliReviewerError) {
     return {
       errorCode: error.code,
