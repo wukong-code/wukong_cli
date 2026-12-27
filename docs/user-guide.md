@@ -1,51 +1,18 @@
 # Wukong Code User Guide
 
-The [v0.2.0 stable release](releases/0.2.0.md) supports local `check`, `gate` and `summary`. The PR workflow below requires a 0.3.0 preview build.
+## Check a change with Fiery Eyes · v0.2.0
 
-## Required evidence (0.3.0 development preview)
+[Fiery Eyes](releases/0.2.0.md) is Wukong Code’s independent verification workflow. Start in a trusted project with its dependencies installed.
 
-In a trusted repository with dependencies installed, preview configuration with `wukong init --dry-run`. It does not write project settings, execute scripts or probe a model. Run `wukong init` when ready. Review the commands in `.wukong/checks.json`. The v0.2.0 download supports actual initialization only.
+1. Run `wukong init` and inspect the commands in `.wukong/checks.json`. Initialization writes configuration.
+2. Run `wukong check`. It reruns the project checks and flags risks without calling a model. Project scripts may use the network. A successful check leaves the reviewer marked `not_run`.
+3. If you want a second opinion, confirm the provider, data destination and cost before running `wukong gate --summary`. Only the checks plus a successful fresh review can produce a full Gate `PASS`. Use `wukong summary` for past results.
 
-Agree on the task, conditions and expected results. Save the following example as `.wukong/acceptance.json` inside the workspace. It expects an existing `npm test` check. Checklist strings only identify commands already selected for this run.
+**Planned for [v0.3.0 · 72 Transformations](design/0.3.0-72-transformations.md).** Wukong would try different paths through a local web app. Fiery Eyes would verify the evidence and replay the same case after a fix. This requires new work beyond the preview below.
 
-```json
-{
-  "version": 1,
-  "task": "Verify login",
-  "required": [
-    { "id": "L1", "requirement": "Valid password allows login", "command": "npm test" },
-    { "id": "M1", "requirement": "Mobile layout reviewed", "manual": true }
-  ]
-}
-```
+### Working with Codex or Claude Code
 
-Have your trusted test print exactly one line to stdout per ID after its assertion, e.g. `WUKONG_EVIDENCE L1 PASS`, `WUKONG_EVIDENCE L1 FAIL` or `WUKONG_EVIDENCE L1 SKIP`. Multiple IDs can share a command. Missing, ambiguous, skipped or unmatched results block acceptance. Timeouts, unavailable commands and the reserved runner exit code 2 indicate execution errors. Review changes to the tests themselves.
-
-```sh
-export WUKONG_CODE_EXPERIMENTAL_ACCEPTANCE=1
-wukong check --checklist .wukong/acceptance.json
-```
-
-Local scripts may access the network. Check runs without AI review. Add `--report ../check.md` for a local report. The first run returns 1 until M1 is confirmed. After inspecting mobile layout, confirm M1 for this run only. Automated requirements cannot be confirmed manually. Confirm provider, cost and data destination before sending the task, evidence and review context to a reviewer.
-
-```sh
-wukong gate --checklist .wukong/acceptance.json --confirm M1 --summary
-```
-
-Full PASS requires all mandatory evidence, project checks, risk policy and fresh review. Missing or failed items produce NEEDS_WORK. Execution failures produce ERROR. Inspect changes to tests and acceptance rules separately. Share only the reviewed card. Rerun after changes to code, rules, checklist or objective. Compare a new objective with the original `--objective` via `wukong summary --run <runId> --objective "<current goal>"`. Stale cards are historical. Never fall back to a previous success after a failure.
-
-## Review committed PR changes (preview)
-
-Use a clean checkout of the PR head with full history, dependencies and a configured reviewer.
-Supply the full base and head commit IDs from the pull request.
-
-```sh
-WUKONG_CODE_EXPERIMENTAL_PR_GATE=1 wukong gate --ci \
-  --base "$BASE_SHA" --head "$HEAD_SHA" --summary
-```
-
-The diff spans the merge base through the head. Exit codes are 0 for PASS, 1 for NEEDS_WORK and 2 for ERROR.
-See the [Action guide](https://github.com/wukong-code/wukong-code/blob/main/docs/pr-gate.md) for permissions and a real PR replay.
+You can leave your coding session open. Once the agent has edited the files, check the working tree from a separate terminal. You do not need to import the conversation. For an independent model review, include the original goal in `wukong gate --objective "Lock after five consecutive failures" --summary`. Inspect the findings, let the coding agent change the implementation, then rerun the same checks. The v0.2.0 Gate does not interact with the app in a browser.
 
 ## Telemetry
 
@@ -70,6 +37,42 @@ Linux installs can upgrade directly with `wukong upgrade`.
 On Windows, download the x64 or ARM64 archive from the
 [download page](https://wukong.today/download).
 
+## Catch a skipped login test
+
+Try this with v0.2.0, Git and Node.js 22 or newer. In an empty directory outside your project, save the following as `login.test.mjs`. Staging the file makes the new `test.skip` visible in the diff.
+
+```js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+// This simplified login accepts a valid password even after five failures.
+const login = valid => valid ? 'signed in' : 'denied';
+
+test('valid password', () => assert.equal(login(true), 'signed in'));
+test('wrong password', () => assert.equal(login(false), 'denied'));
+
+test.skip('lock after five failures', () => {
+  for (let i = 0; i < 5; i++) login(false);
+  assert.equal(login(true), 'locked');
+});
+```
+
+```sh
+git init
+git add -- login.test.mjs
+node --test login.test.mjs
+wukong check --command "node --test login.test.mjs" --json
+wukong check --strict --command "node --test login.test.mjs" --json
+```
+
+| Run | What the result means |
+|---|---|
+| Node tests | Two pass, one is skipped. Exit 0 tells you nothing about lockout. |
+| `wukong check` | Exit 0 with a `warning` on line 10. The reviewer is `not_run`. |
+| `wukong check --strict` | Exit 1 with `failed`. The added skip blocks the check without a model call. |
+
+Change `test.skip` to `test` and rerun `node --test login.test.mjs`. The assertion now fails. After five failed attempts, the next valid password still signs the user in. Fiery Eyes flagged the missing test. Running the test exposed the bug.
+
 ## Run from source
 
 ```bash
@@ -90,7 +93,7 @@ Homebrew formula, and the old `@wukong.today/wukong-cli` package name is not
 published. The runtime recognizes a Homebrew install origin, which does not mean
 a public formula exists.
 
-## Five-minute quick start
+## Optional walkthrough for the development CLI
 
 ### 1. See the command surface
 
@@ -389,6 +392,10 @@ system, tool, and synthetic content.
 
 | Command | Status | Purpose |
 |---|---|---|
+| `wukong init` | v0.2.0 | Detect tooling and write project verification settings |
+| `wukong check` | v0.2.0 | Run project checks and scan for risks without an AI reviewer |
+| `wukong gate` | v0.2.0 | Run checks and an independent fresh review |
+| `wukong summary` | v0.2.0 | Show a previously recorded, sanitized result |
 | `wukong` | implemented | Start the interactive TUI |
 | `wukong -p <prompt>` | implemented | Run one prompt and print the result |
 | `wukong provider` | implemented | Configure the BYOK LLM provider, API key, and default model |
@@ -430,33 +437,16 @@ system, tool, and synthetic content.
 See the [updates and announcements contract](operations/updates-and-announcements.md)
 for the full behavior.
 
-## Verification command status
+## Advanced verification tools
 
-The local verification loop is complete for P0:
-
-| Command | Planned role | Status |
-|---|---|---|
-| `wukong verify` | Verify current changes locally with an evidence report | Implemented |
-| `wukong scan` | Read-only risk scan | Implemented |
-| `wukong guard` | Confirm/block high-risk commands | Implemented; P0 does not edit shell profiles |
-| `wukong proof` | Merge Proof Report (verify + scan) | Implemented |
-| `wukong judge` | Deterministic review-only verdict | Implemented |
-| `wukong loop` | Local loop until checks and the read-only reviewer pass | Implemented for CLI and TUI; structured multi-finding results, only blocking findings stop the Loop |
-| `wukong review` | Project review policy and local finding feedback | `init`, `feedback`, `stats` implemented |
-| `wukong_verify` agent tool | Let the agent verify before claiming done | Implemented as a builtin agent-core tool |
-| `/verify`, `/scan`, `/guard`, `/goal`, `/proof`, `/judge`, `/loop` | TUI equivalents | Implemented |
-| `wukong sync` | Cloud sync | Waiting for the new base API and local data model |
-| `wukong today` | Local Loop briefing: local stats + focus, no network | Implemented; no visible TUI `/today` command currently |
-
-Details: [commercial refactor implementation plan](tech/commercial-refactor-implementation.md)
-(internal engineering record, in Chinese).
+Use `wukong help --all` to find diagnostic commands. `verify`, `scan`, `proof` and `judge` inspect specific parts of the verification process. They cannot substitute for an independent Gate review. For a bounded coding task use `wukong loop`, which may stop without a pass.
 
 ## 0.0.12 compatibility
 
 The legacy `--until verify-pass`, `scan-clean`, and `judge-pass` arguments are
 still accepted and map to `proof-pass`. Resuming 0.0.11 Goal records applies the
 same migration without rewriting history. See the
-[compatibility matrix](design/0.0.12-compatibility.md) (internal record, in Chinese).
+[compatibility matrix](design/0.0.12-compatibility.md).
 
 ## Local data
 
@@ -473,6 +463,51 @@ Prefer a temporary home for testing so real configuration stays clean:
 ```bash
 WUKONG_CODE_HOME=/tmp/wukong-test pnpm -C apps/wukong run dev:cli-only -- doctor
 ```
+
+## Required evidence (development preview only)
+
+In a trusted repository with dependencies installed, preview configuration with `wukong init --dry-run`. It does not write project settings, execute scripts or probe a model. Run `wukong init` when ready. Review the commands in `.wukong/checks.json`. The v0.2.0 download supports actual initialization only.
+
+Agree on the task, conditions and expected results. Save the following example as `.wukong/acceptance.json` inside the workspace. It expects an existing `npm test` check. Checklist strings only identify commands already selected for this run.
+
+```json
+{
+  "version": 1,
+  "task": "Verify login",
+  "required": [
+    { "id": "L1", "requirement": "Valid password allows login", "command": "npm test" },
+    { "id": "M1", "requirement": "Mobile layout reviewed", "manual": true }
+  ]
+}
+```
+
+Have your trusted test print exactly one line to stdout per ID after its assertion, e.g. `WUKONG_EVIDENCE L1 PASS`, `WUKONG_EVIDENCE L1 FAIL` or `WUKONG_EVIDENCE L1 SKIP`. Multiple IDs can share a command. Missing, ambiguous, skipped or unmatched results block acceptance. Timeouts, unavailable commands and the reserved runner exit code 2 indicate execution errors. Review changes to the tests themselves.
+
+```sh
+export WUKONG_CODE_EXPERIMENTAL_ACCEPTANCE=1
+wukong check --checklist .wukong/acceptance.json
+```
+
+Local scripts may access the network. Check runs without AI review. Add `--report ../check.md` for a local report. The first run returns 1 until M1 is confirmed. After inspecting mobile layout, confirm M1 for this run only. Automated requirements cannot be confirmed manually. Confirm provider, cost and data destination before sending the task, evidence and review context to a reviewer.
+
+```sh
+wukong gate --checklist .wukong/acceptance.json --confirm M1 --summary
+```
+
+Full PASS requires all mandatory evidence, project checks, risk policy and fresh review. Missing or failed items produce NEEDS_WORK. Execution failures produce ERROR. Inspect changes to tests and acceptance rules separately. Share only the reviewed card. Rerun after changes to code, rules, checklist or objective. Compare a new objective with the original `--objective` via `wukong summary --run <runId> --objective "<current goal>"`. Stale cards are historical. Never fall back to a previous success after a failure.
+
+## Review committed PR changes (preview)
+
+Use a clean checkout of the PR head with full history, dependencies and a configured reviewer.
+Supply the full base and head commit IDs from the pull request.
+
+```sh
+WUKONG_CODE_EXPERIMENTAL_PR_GATE=1 wukong gate --ci \
+  --base "$BASE_SHA" --head "$HEAD_SHA" --summary
+```
+
+The diff spans the merge base through the head. Exit codes are 0 for PASS, 1 for NEEDS_WORK and 2 for ERROR.
+See the [Action guide](https://github.com/wukong-code/wukong-code/blob/main/docs/pr-gate.md) for permissions and a real PR replay.
 
 ## Development checks
 

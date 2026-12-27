@@ -2,17 +2,17 @@
 
 Reply in the same language as the user.
 
-This is the **Wukong CLI monorepo**: a TypeScript codebase for the local-first terminal AI workmate `wukong` (wukong.today). Keep the root `AGENTS.md` limited to hot-path rules: the project map, hard constraints, and workflow requirements — things every task needs to know.
+This is the **Wukong CLI monorepo**: a TypeScript codebase for `wukong`, a local-first independent QA partner for developers (wukong.today). Keep the root `AGENTS.md` limited to hot-path rules: the project map, hard constraints, and workflow requirements — things every task needs to know.
 
 ## Working Principles
 
-- Follow the approved version scope; TODO entries do not authorize implementation.
+- Follow [ROADMAP.md](ROADMAP.md) and the approved version scope. TODO entries do not authorize implementation. [0.2.0 Fiery Eyes](docs/releases/0.2.0.md) is stable. [0.3.0 72 Transformations](docs/design/0.3.0-72-transformations.md) is a plan. Keep browser exploration distinct from the checklist and PR Gate preview.
 - `CLAUDE.md` imports this file so coding tools share one instruction source. Runtime Writer/Reviewer prompts have their own contracts and are not changed by repository guidance.
 - Think from first principles. Start from real requirements, code facts, and verification results; if the goal is unclear, discuss it with the user first.
 - Treat code, not documentation, as the source of truth. Unless the user explicitly says otherwise, do not read ordinary Markdown just to understand the implementation.
 - Before making code changes, read the relevant code and the most recent constraints, and follow the nearest `AGENTS.md` in the directory tree.
 - Keep changes focused. Do not slip in unrelated refactors along the way.
-- This repository is public. Keep business experiments, candidate pricing, production usage statistics, customer research, and private website operations in the private website repository. New root Markdown and documentation source files must be reviewed in `docs/public-documents.json`; run `node scripts/check-public-docs.mjs` before publishing documentation.
+- This repository is public. Write all repository documentation in English, including Markdown, release notes, site navigation and contributor instructions. Keep Chinese documentation and translations in the private website repository, outside public build assets. Keep business experiments, candidate pricing, production usage statistics, customer research, and private website operations in the private website repository. New root Markdown and documentation source files must be reviewed in `docs/public-documents.json`; run `node scripts/check-public-docs.mjs` before publishing documentation.
 - Preserve explicit user settings on configuration or recovery failures. Gate PASS requires the frozen checks and fresh reviewer; follow the relevant runtime contract when changing Loop behavior.
 - When committing, do not add any co-author attribution, and do not reveal the identity of the agent in commit messages, PR descriptions, or any explanatory text.
 

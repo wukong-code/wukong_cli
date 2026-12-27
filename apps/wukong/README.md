@@ -1,6 +1,6 @@
 # @wukong.today/code
 
-> The Wukong Code CLI app: a local-first terminal AI coding agent — the control and verification layer for AI Coding Loops.
+> Wukong Code is a local-first QA partner for developers. The CLI can verify a change independently of the agent that wrote it.
 
 ## Current Scope
 
@@ -8,6 +8,10 @@ This package owns the `wukong` executable. Current top-level commands include:
 
 ```sh
 wukong
+wukong init
+wukong check
+wukong gate --summary
+wukong summary
 wukong -p "summarize this repo"
 wukong provider
 wukong acp
@@ -33,33 +37,15 @@ local credential slot and managed account config. Local cleanup still runs
 when revocation is unconfirmed; the command warns that the server session may
 remain active instead of reporting a false remote success.
 
-The published stable baseline is `v0.1.1` (2026-09-03), a reliability and
-trust-boundary patch on top of 0.1.0. Version 0.1.0 is scoped to one controllable, recoverable, explainable
-local Loop. Enforceable call/token limits, versioned no-check policy, file
-attribution, terminal usage/next actions, compatibility fixtures, and native
-release smoke are implemented. 0.1.1 adds reliability fixes and has passed six-platform assets, upgrade, and
-public install verification.
-Full coverage-schema
-replacement and direct-shell content/PATH attestation are deferred. The normal interactive path starts from an editable Goal or an
-optional `/resume`, then enters `/loop` and Gate. Version 0.0.21 preserves every
-distinct built-in risk occurrence under a stable evidence identity when the
-same risk kind appears at different files, lines, or evidence locations. Exact
-duplicate input remains deduplicated. In 0.0.20 every new
-reviewer attempt reads only a bounded local broker and requires separate local
-read trust plus per-run consent for the exact BYOK provider endpoint. Existing
-Verification Skills may contribute strict qualitative criteria, but suggestions
-are never selected automatically and Skill commands are never executed.
-`wukong loop --dry-run --output-format stream-json` previews the exact catalog,
-selection CAS, provider destination, and input exclusions without
-creating a run or opening a provider connection. `verify`, `scan`, `proof`, and
-`judge` remain advanced diagnostics; `/goal` is the hidden compatibility engine
-behind Loop. The package remains free, local-first, and BYOK. It does not
-provide hosted inference, payment, quota, cloud session/evidence sync, PR Gate,
-Skill authoring, or a complete shell sandbox.
+### What ships and what is planned
 
-The 0.1.1 scope and release verification are documented in
-[`docs/releases/0.1.1.md`](../../docs/releases/0.1.1.md). It explicitly excludes
-Cost Visibility and provider charge estimates.
+- **[v0.2.0 · Fiery Eyes](../../docs/releases/0.2.0.md)** runs project checks and scans changes. A full Gate also requires a fresh review. Inspect provider costs and data handling before running it.
+- **[v0.3.0 · 72 Transformations](../../docs/design/0.3.0-72-transformations.md)** is planned. It would explore a local web goal under different user conditions and replay findings through Fiery Eyes.
+- The [checklist and PR Gate preview](../../docs/design/0.3.0-pr-gate.md) requires a development build. Test the installed executable's help before using preview switches.
+
+The bounded local Loop, Resume, verification criteria and advanced diagnostics
+remain available. The CLI does not supply hosted inference or a complete shell sandbox.
+See the [user guide](../../docs/user-guide.md) for verification, permissions and recovery.
 
 ## Provider Catalog Availability
 
@@ -102,7 +88,7 @@ commands or documentation.
 ## Repository
 
 - Root docs: [../../docs/README.md](../../docs/README.md)
-- Technical implementation plan: [../../docs/tech/commercial-refactor-implementation.md](../../docs/tech/commercial-refactor-implementation.md)
+- [Architecture and verification flow](../../docs/tech/architecture.md)
 
 ## Acknowledgments
 

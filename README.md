@@ -1,6 +1,10 @@
 # Wukong Code
 
-> Your AI coding agent says it's done. Wukong makes it prove it.
+> Wukong Code is your independent QA partner. Check what ran, what failed, and what still needs a test.
+
+**[Fiery Eyes · v0.2.0](docs/releases/0.2.0.md), available now.** Run your project's checks, inspect risks in a change, and request a fresh review. Wukong gives you a summary you can check against the results.
+
+**[72 Transformations · v0.3.0](docs/design/0.3.0-72-transformations.md), planned.** Give Wukong a local web app and a user goal. The plan is to try different paths, reproduce problems and test the fix under the same conditions. Browser exploration is not in the stable download.
 
 Free, local-first, bring-your-own-key CLI for macOS, Linux, and Windows.
 
@@ -25,6 +29,8 @@ Inspect the commands in `.wukong/checks.json`. Scripts can access the network. T
 ```sh
 wukong check
 ```
+
+Try the [skipped login test](docs/user-guide.md#catch-a-skipped-login-test) to see how a test run can exit 0 and still miss a bug.
 
 Confirm your model provider, data destination and cost before requesting independent review. Never substitute a previous card if this run fails.
 
@@ -69,7 +75,7 @@ Missing decisions fail closed instead of starting silently.
 
 ```text
 wukong init           Detect toolchains, scaffold .wukong/, and set up provider
-wukong check          Run deterministic project checks and risk scan offline
+wukong check          Run project checks and scan the diff without an AI reviewer
 wukong gate           Run checks, scan, and fresh-context review (PASS/NEEDS_WORK/ERROR)
 wukong summary        Render a sanitized PR-ready Delivery Proof Card
 wukong loop <goal>    Run write → check → review → fix
@@ -135,8 +141,7 @@ Wukong Code builds on and learns from many open projects, including:
 - [Cursor](https://cursor.com)
 - [Prismor](https://github.com/PrismorSec/prismor)
 
-Wukong Code is an independent product focused on AI coding Loop control and
-deterministic verification.
+Wukong Code is an independent project.
 
 ## License
 

@@ -1,9 +1,13 @@
 # Contributing to Wukong Code
 
-Wukong Code is an open-source local CLI under the MIT License. Contributions to the
+Wukong Code is an independent QA partner for developers. Its local CLI is available under the MIT License. Contributions to the
 CLI, its local server/Web UI, packages, tests, and documentation are welcome.
 The website and operations backend live in a separate private repository and are
 outside this contribution guide.
+
+## Documentation language
+
+Write public documentation, release notes, navigation and examples in English. Keep translations in the private documentation workspace. Check the public file list and run `node scripts/check-public-docs.mjs` before submitting documentation changes.
 
 ## Before You Start
 
@@ -13,7 +17,7 @@ significant time.
 
 - You should understand what you submit — what changed, how it behaves at the
   edges, and why it fits this codebase.
-- We only merge changes aligned with the roadmap. Drive-by refactors without
+- We only merge changes aligned with the [roadmap](ROADMAP.md). Drive-by refactors without
   context are unlikely to land.
 - Discuss first for new user-visible behavior, refactors larger than ~100 lines,
   public API or compatibility changes, and bug fixes where the cause or fix is

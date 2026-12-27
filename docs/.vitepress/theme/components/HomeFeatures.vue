@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import { useData, withBase } from 'vitepress'
-import { computed } from 'vue'
-
-const { lang } = useData()
-const isZh = computed(() => lang.value.startsWith('zh'))
+import { withBase } from 'vitepress'
 
 interface Highlight {
   icon: string
@@ -18,107 +14,56 @@ interface Feature {
   href: string
 }
 
-const highlights = computed<Highlight[]>(() => isZh.value
-  ? [
-      {
-        icon: '⚡',
-        title: '当前 CLI 底座',
-        desc: '交互式 TUI、prompt mode、provider、ACP、server/web、doctor 等能力已经在新 base 中存在。',
-      },
-      {
-        icon: '🔍',
-        title: '验证工具方向',
-        desc: 'verify、scan、guard 已作为 P0 命令实现，agent tool 和云端能力继续作为后续计划。',
-      },
-      {
-        icon: '🧭',
-        title: '单一技术方案',
-        desc: '旧 tech 文档已删除，当前只保留商业化重构技术实现方案。',
-      },
-    ]
-  : [
-      {
-        icon: '⚡',
-        title: 'Current CLI base',
-        desc: 'The new base already includes TUI, prompt mode, provider, ACP, server/web, and doctor commands.',
-      },
-      {
-        icon: '🔍',
-        title: 'Verification direction',
-        desc: 'verify, scan, and guard are implemented P0 commands; agent tools and cloud features remain planned.',
-      },
-      {
-        icon: '🧭',
-        title: 'Single technical plan',
-        desc: 'Old tech docs were removed; the commercial refactor implementation plan is now the active tech doc.',
-      },
-    ])
+const highlights: Highlight[] = [
+  {
+    icon: '⚡',
+    title: 'Rerun project checks',
+    desc: 'Run wukong check to execute configured commands and scan the diff for risks. No model is required.',
+  },
+  {
+    icon: '🔍',
+    title: 'Get an independent review',
+    desc: 'Configure a model and run wukong gate to review the change and check results in a fresh context.',
+  },
+  {
+    icon: '🧭',
+    title: 'Inspect the evidence',
+    desc: 'Run wukong summary to see sanitized results, which checks ran and whether a reviewer participated.',
+  },
+]
 
-const features = computed<Feature[]>(() => isZh.value
-  ? [
-      {
-        icon: '🧩',
-        title: '用户指南',
-        desc: '当前可执行命令、源码运行方式、本地数据位置和常见误区。',
-        href: '/user-guide',
-      },
-      {
-        icon: '📐',
-        title: '商业方案',
-        desc: '产品定位、目标命令结构、商业模型和优先级。',
-        href: '/business/COMMERCIAL_REFACTOR_PLAN',
-      },
-      {
-        icon: '🛠️',
-        title: '技术方案',
-        desc: 'verification package、CLI 命令、guard 和 agent tool 的落地方案。',
-        href: '/tech/commercial-refactor-implementation',
-      },
-      {
-        icon: '✅',
-        title: '验收计划',
-        desc: '登录与同步进入实现阶段前的测试边界。',
-        href: '/test/test-login-sync',
-      }
-    ]
-  : [
-      {
-        icon: '🧩',
-        title: 'User Guide',
-        desc: 'Current executable commands, source workflow, local data paths, and common pitfalls.',
-        href: '/user-guide',
-      },
-      {
-        icon: '📐',
-        title: 'Commercial Plan',
-        desc: 'Product positioning, target command structure, business model, and priorities.',
-        href: '/business/COMMERCIAL_REFACTOR_PLAN',
-      },
-      {
-        icon: '🛠️',
-        title: 'Technical Plan',
-        desc: 'Implementation plan for the verification package, CLI commands, guard, and agent tool.',
-        href: '/tech/commercial-refactor-implementation',
-      },
-      {
-        icon: '✅',
-        title: 'Acceptance Plan',
-        desc: 'Login and sync test boundaries before those features enter implementation.',
-        href: '/test/test-login-sync',
-      }
-    ])
+const features: Feature[] = [
+  {
+    icon: '🧩',
+    title: 'User Guide',
+    desc: 'Install the stable release and check your first change.',
+    href: '/user-guide',
+  },
+  {
+    icon: '📐',
+    title: 'Fiery Eyes · 0.2.0 stable',
+    desc: 'See what checks, independent review and summaries can tell you.',
+    href: '/releases/0.2.0',
+  },
+  {
+    icon: '🛠️',
+    title: '72 Transformations · 0.3.0 plan',
+    desc: 'Read how Wukong would try different user paths, reproduce failures and verify fixes with Fiery Eyes.',
+    href: '/design/0.3.0-72-transformations',
+  },
+  {
+    icon: '✅',
+    title: 'PR Gate · Developer preview',
+    desc: 'Explore the checklist and pull request checks available in the source preview.',
+    href: '/design/0.3.0-pr-gate',
+  }
+]
 
-const highlightsTitle = computed(() => isZh.value ? '开箱即得' : 'Ready out of the box')
-const highlightsLede = computed(() => isZh.value
-  ? '装好就能用，关键能力默认就绪。'
-  : 'Install once. The essentials are already there.')
-
-const featuresTitle = computed(() => isZh.value ? '按需扩展' : 'Extend it your way')
-const featuresLede = computed(() => isZh.value
-  ? '内置可编程的扩展点，按自己的方式塑造工作流。'
-  : 'Programmable extension points to shape the workflow around you.')
-
-const ctaText = computed(() => isZh.value ? '了解' : 'Learn more')
+const highlightsTitle = 'Fiery Eyes · 0.2.0'
+const highlightsLede = 'Your coding agent says the change is ready. What can you verify independently?'
+const featuresTitle = 'Guides and release plans'
+const featuresLede = 'Start with the stable release, then explore the roadmap and development preview.'
+const ctaText = 'Learn more'
 </script>
 
 <template>

@@ -1,13 +1,13 @@
 ---
 name: pre-changelog
-description: Use before merging a wukong release PR to preview the user-facing CLI changelog in Chinese. Reads the changelog that changesets pre-generated in the release PR, then reuses sync-changelog's strip / classify / translate logic to render a Chinese preview. Writes no files.
+description: Preview the CLI changelog from a release PR in memory. Never write preview files to the public repository.
 ---
 
 # Pre-Changelog
 
-Preview the user-facing **Chinese** changelog of an open `wukong` release PR **before** it is merged. Read-only: this skill writes no files and commits nothing.
+Preview the user-facing changelog of an open release PR in chat before it is merged. A Chinese translation may be shown privately on request. This skill writes no files and commits nothing.
 
-This skill reuses `sync-changelog`'s strip / classify / translate rules. Read `sync-changelog` first; only the data source (release PR diff instead of a published `CHANGELOG.md`) and the output (preview instead of docs files) differ.
+This skill reuses `sync-changelog`'s extraction and classification rules. Read `sync-changelog` first; only the data source (release PR diff instead of a published `CHANGELOG.md`) and the output (preview instead of docs files) differ.
 
 ## Workflow
 
@@ -33,34 +33,34 @@ Take the added lines (`+`) from the top `## <version>` down to (but not includin
 
 If the CLI changelog is not in the diff (for example an SDK-only release), stop and tell the user — there is no user-facing CLI changelog to preview.
 
-### 3. Render the Chinese preview (reuse `sync-changelog`)
+### 3. Render the preview (reuse `sync-changelog`)
 
 Process the version block exactly as `sync-changelog` does for the docs site, but only in memory:
 
 - **Strip** (`sync-changelog` step 3): drop the H1, the `### Patch Changes` / `### Minor Changes` / `### Major Changes` subheadings, PR links, and commit-hash links; keep only each entry's body text.
 - **Classify** (`sync-changelog` step 4): bucket into Features / Bug Fixes / Polish / Refactors / Other; order within each section by reader value.
-- **Translate** (`sync-changelog` step 6): translate entry bodies to Chinese; section headings become 新功能 / 修复 / 优化 / 重构 / 其他.
+- If a translation was requested, render it in chat only. Keep version numbers, technical terms and the section order intact.
 
 If an upstream entry is not in English, flag it and stop (changeset entries must be English).
 
 ### 4. Output
 
-Print the preview directly. Use `<version>（预览）` as the heading because the version is not released yet. Write `无` for empty sections. Do not write any file.
+Print the preview in chat. Mark the version as a preview until released. Use "None" for empty sections.
 
-```
-发版 PR: <url>
+```text
+Release PR <url>
 
-## <version>（预览）
+## <version> (preview)
 
-### 新功能
+### Features
 - ...
 
-### 修复
+### Bug fixes
 - ...
 ```
 
 ## Rules
 
 - Read-only. Never write `CHANGELOG.md`, docs files, or commit anything.
-- Classification, ordering, and translation follow `sync-changelog` exactly — do not reword or reclassify beyond what it specifies.
+- Classification and ordering follow `sync-changelog` exactly — do not reword or reclassify beyond what it specifies.
 - If the release PR has no CLI changelog diff, report it and stop.
