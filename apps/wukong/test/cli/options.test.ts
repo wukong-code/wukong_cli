@@ -400,6 +400,7 @@ describe('CLI options parsing', () => {
         .map((command) => command.name());
       expect(commandNames).toEqual([
         'export',
+        'explore',
         'init',
         'check',
         'gate',

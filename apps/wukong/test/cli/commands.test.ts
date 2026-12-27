@@ -45,10 +45,12 @@ describe('createProgram', () => {
     expect(help).toContain('wukong help --all');
     expect(help).not.toMatch(/^\s+logout\s+/mu);
     expect(help).not.toMatch(/^\s+login\s+/mu);
+    expect(help).not.toMatch(/^\s+explore\b/mu);
     expect(allHelp).toContain('Advanced Commands:');
     expect(allHelp).toContain('Diagnostics & Compatibility:');
     expect(allHelp).toMatch(/^\s+logout\s+Revoke the Wukong account session/mu);
     expect(allHelp).toMatch(/^\s+verify\b/mu);
+    expect(allHelp).toMatch(/^\s+explore\s+\[options\]\s+\[url\].*\(experimental\)/mu);
 
     out.length = 0;
     await program.parseAsync(['node', 'wukong', 'help', '--all']);
