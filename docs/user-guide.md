@@ -8,7 +8,7 @@
 2. Run `wukong check`. It reruns the project checks and flags risks without calling a model. Project scripts may use the network. A successful check leaves the reviewer marked `not_run`.
 3. If you want a second opinion, confirm the provider, data destination and cost before running `wukong gate --summary`. Only the checks plus a successful fresh review can produce a full Gate `PASS`. Use `wukong summary` for past results.
 
-**[Try 72 Transformations from source](#try-72-transformations-from-source).** The opt-in 0.3.0 preview can exercise a local web page in Chromium before and after a fix. The stable v0.2.0 download does not include this command.
+**[Try 72 Transformations from source](#try-72-transformations-from-source).** The opt-in 0.3.0 preview can exercise a local web page in Chromium before and after a fix. [Set up the installed v0.3.0 CLI](releases/0.3.0.md) to use this command without building from source.
 
 ### Working with Codex or Claude Code
 
@@ -464,7 +464,7 @@ Prefer a temporary home for testing so real configuration stays clean:
 WUKONG_CODE_HOME=/tmp/wukong-test pnpm -C apps/wukong run dev:cli-only -- doctor
 ```
 
-## Required evidence (development preview only)
+## Required evidence (opt-in preview)
 
 In a trusted repository with dependencies installed, preview configuration with `wukong init --dry-run`. It does not write project settings, execute scripts or probe a model. Run `wukong init` when ready. Review the commands in `.wukong/checks.json`. The v0.2.0 download supports actual initialization only.
 
@@ -523,7 +523,7 @@ The 0.3.0 browser workflow is experimental. The stable download still provides F
 
 ### Run the copy demo
 
-From a checkout of this source preview with the repository's Node and pnpm versions, build the CLI and install the matching Chromium headless shell. These commands use a POSIX shell.
+From a checkout of this release with the repository's Node and pnpm versions, build the CLI and install the matching Chromium headless shell. These commands use a POSIX shell.
 
 ```sh
 pnpm install --frozen-lockfile

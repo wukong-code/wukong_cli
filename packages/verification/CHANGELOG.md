@@ -1,5 +1,11 @@
 # @wukong/verification
 
+## 0.2.0
+
+### Minor Changes
+
+- Inspect large and untracked changes, surface missing check evidence and bind verification results to a checklist or committed range.
+
 ## 0.1.2
 
 ### Patch Changes

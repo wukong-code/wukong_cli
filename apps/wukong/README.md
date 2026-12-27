@@ -40,8 +40,8 @@ remain active instead of reporting a false remote success.
 ### Stable and preview commands
 
 - **[v0.2.0 · Fiery Eyes](../../docs/releases/0.2.0.md)** runs project checks and scans changes. A full Gate also requires a fresh review. Inspect provider costs and data handling before running it.
-- **[v0.3.0 · 72 Transformations](../../docs/design/0.3.0-72-transformations.md)** is available from source. [Try the local browser demo](../../docs/user-guide.md#try-72-transformations-from-source) with the experimental flag enabled.
-- The [checklist and PR Gate preview](../../docs/design/0.3.0-pr-gate.md) requires a development build. Test the installed executable's help before using preview switches.
+- **[v0.3.0 · 72 Transformations](../../docs/design/0.3.0-72-transformations.md)** is opt-in. [Set up the browser driver](../../docs/releases/0.3.0.md). [Try the local browser demo](../../docs/user-guide.md#try-72-transformations-from-source) with the experimental flag enabled.
+- The [checklist and PR Gate preview](../../docs/design/0.3.0-pr-gate.md) uses separate experimental flags. Test the installed executable's help before using preview switches.
 
 The bounded local Loop, Resume, verification criteria and advanced diagnostics
 remain available. The CLI does not supply hosted inference or a complete shell sandbox.

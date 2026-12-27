@@ -2,8 +2,8 @@
 
 Wukong Code is an independent QA partner for developers. Start with a change you want to check.
 
-- **[Fiery Eyes · 0.2.0](releases/0.2.0.md)** is the current stable release (Standalone Gate & Proof Foundation). Run project checks, inspect risks, request an independent review and share a sanitized summary.
-- **[72 Transformations · 0.3.0](design/0.3.0-72-transformations.md)** is an opt-in source preview. [Try a local page](user-guide.md#try-72-transformations-from-source) in Chromium, inspect the findings and verify a fix with the same steps.
+- **[Fiery Eyes · 0.2.0](releases/0.2.0.md)** introduced standalone verification (Standalone Gate & Proof Foundation). Run project checks, inspect risks, request an independent review and share a sanitized summary.
+- **[72 Transformations · 0.3.0](design/0.3.0-72-transformations.md)** is an opt-in feature of the current stable release. [Try a local page](user-guide.md#try-72-transformations-from-source) in Chromium, inspect the findings and verify a fix with the same steps.
 - The [checklist and PR Gate preview](design/0.3.0-pr-gate.md) covers existing experimental verification tools. It does not implement browser exploration.
 
 The CLI is free, MIT-licensed and local-first. Model-backed features use your chosen provider. The website and operations backend remain private.
@@ -12,6 +12,7 @@ The CLI is free, MIT-licensed and local-first. Model-backed features use your ch
 
 - [User Guide](user-guide.md)
 - [CLI Use and Risk Notice](CLI-USE-AND-RISK.md)
+- [0.3.0 Release Notes](releases/0.3.0.md)
 - [0.2.0 Release Notes](releases/0.2.0.md)
 - [0.1.2 Release Notes](releases/0.1.2.md)
 - [Architecture](tech/architecture.md)

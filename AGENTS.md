@@ -6,7 +6,7 @@ This is the **Wukong CLI monorepo**: a TypeScript codebase for `wukong`, a local
 
 ## Working Principles
 
-- Follow [ROADMAP.md](ROADMAP.md) and the approved version scope. TODO entries do not authorize implementation. [0.2.0 Fiery Eyes](docs/releases/0.2.0.md) is stable. [0.3.0 72 Transformations](docs/design/0.3.0-72-transformations.md) is an opt-in source preview. Keep browser exploration distinct from the checklist and PR Gate preview.
+- Follow [ROADMAP.md](ROADMAP.md) and the approved version scope. TODO entries do not authorize implementation. [0.2.0 Fiery Eyes](docs/releases/0.2.0.md) introduced standalone verification. [0.3.0 72 Transformations](docs/design/0.3.0-72-transformations.md) is the current stable release with opt-in browser exploration. Keep browser exploration distinct from the checklist and PR Gate preview.
 - `CLAUDE.md` imports this file so coding tools share one instruction source. Runtime Writer/Reviewer prompts have their own contracts and are not changed by repository guidance.
 - Think from first principles. Start from real requirements, code facts, and verification results; if the goal is unclear, discuss it with the user first.
 - Treat code, not documentation, as the source of truth. Unless the user explicitly says otherwise, do not read ordinary Markdown just to understand the implementation.

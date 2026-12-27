@@ -1,5 +1,11 @@
 # @wukong/agent-core
 
+## 0.14.5
+
+### Patch Changes
+
+- Register experimental browser exploration, checklist and PR Gate flags. Preserve independent review requirements.
+
 ## 0.14.4
 
 ### Patch Changes

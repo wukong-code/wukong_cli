@@ -1,6 +1,6 @@
 # Wukong Code roadmap
 
-Updated December 27, 2026. [0.2.0 Fiery Eyes](docs/releases/0.2.0.md) is the current stable release. [0.3.0 72 Transformations](docs/design/0.3.0-72-transformations.md) is an unreleased source preview.
+Updated December 27, 2026. [0.2.0 Fiery Eyes](docs/releases/0.2.0.md) introduced the verification workflow. [0.3.0 72 Transformations](docs/design/0.3.0-72-transformations.md) is the [current stable release](docs/releases/0.3.0.md). Browser exploration is experimental.
 
 ## What Wukong does for developers
 
@@ -9,7 +9,7 @@ Wukong Code is an independent QA partner for developers. It helps answer two que
 | Capability | Developer question | Status |
 |---|---|---|
 | **Fiery Eyes** | Which checks actually ran? What did they miss? | Shipped in 0.2.0. Rerun project checks, inspect risks, request a fresh review and read a sanitized report. This remains a core capability in 0.3.0. |
-| **72 Transformations** | Where might a user get stuck? Can I reproduce it? | Opt-in 0.3.0 source preview. Try different paths through a local web app and use Fiery Eyes to verify each finding and fix. |
+| **72 Transformations** | Where might a user get stuck? Can I reproduce it? | Opt-in experiment in 0.3.0. Try different paths through a local web app and use Fiery Eyes to verify each finding and fix. |
 | Parallel exploration | Which paths can run independently? | A future option after a single scenario can be isolated, replayed and stopped safely. |
 
 Our goal is to involve an independent QA agent as soon as a developer describes a requirement. The developer, Codex or Claude Code implements the change. Wukong would try the product, show how to reproduce a failure and repeat the same steps after a fix. A bounded local Loop and read-only session handoff remain available for coding tasks.
@@ -44,7 +44,7 @@ The [checklist, PR Gate and Action](docs/design/0.3.0-pr-gate.md) remain a separ
 
 *Let Wukong try what you forgot to test.*
 
-The [source preview](docs/user-guide.md#try-72-transformations-from-source) starts with a local URL and one user goal. A useful result is a failure another developer can reproduce, a clear account of what worked, or an explanation of what could not be tested.
+The [browser preview](docs/user-guide.md#try-72-transformations-from-source) starts with a local URL and one user goal. A useful result is a failure another developer can reproduce, a clear account of what worked, or an explanation of what could not be tested.
 
 1. Start from a normal path. Change a meaningful condition such as clipboard permission, screen width or a repeated click. Record what the browser actually did.
 2. Use Fiery Eyes to reproduce the issue in clean state and verify the fix with the same steps and assertions. Identify stale evidence, missing coverage and unrelated execution errors.
