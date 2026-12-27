@@ -20,6 +20,8 @@ export interface GitInspection {
   readonly statusText: string;
   readonly diffText: string;
   readonly diffStat: string;
+  /** Local inspection gaps and findings from files not sent for review. */
+  readonly localRisks?: readonly VerificationRisk[];
   readonly changedFiles: readonly ChangedFile[];
 }
 
@@ -63,6 +65,8 @@ export interface VerificationCommandResult {
   readonly durationMs: number;
   readonly stdout: string;
   readonly stderr: string;
+  /** A successful process exit alone cannot establish test coverage. */
+  readonly evidenceGaps?: readonly string[];
 }
 
 export interface VerificationOptions {

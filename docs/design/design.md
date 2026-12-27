@@ -6,7 +6,7 @@ Wukong Code is an independent QA partner for developers. A useful result lets an
 |---|---|---|
 | [Fiery Eyes](../releases/0.2.0.md) | Stable in 0.2.0 | Executed checks, risky changes, independent review status and a sanitized report |
 | [Checklist and PR Gate](0.3.0-pr-gate.md) | Development preview | Required evidence for a frozen checklist or an explicitly selected commit range |
-| [72 Transformations](0.3.0-72-transformations.md) | Proposed for 0.3.0 | Different user paths to the same goal, a reproducible failure and a replay against a candidate build |
+| [72 Transformations](0.3.0-72-transformations.md) | 0.3.0 source preview | Different user paths to the same goal, a reproducible failure and a replay against a candidate build |
 
 ## Interaction principles
 

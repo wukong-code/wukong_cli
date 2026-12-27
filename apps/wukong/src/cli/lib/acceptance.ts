@@ -98,7 +98,9 @@ export async function readChecklist(cwd: string, options: AcceptanceOptions, hom
         const knownFailure = cmd.exitCode === 1 && required.some((other) =>
           'command' in other && other.command === row.command && other.id !== row.id &&
           cmd.stdout.split(/\r?\n/u).includes('WUKONG_EVIDENCE ' + other.id + ' FAIL'));
-        if (marker === 'PASS' && (cmd.status === 'passed' || knownFailure) && !cmd.stdout.includes('[output truncated;')) {
+        if (marker === 'PASS' && (cmd.status === 'passed' || knownFailure)
+          && !cmd.evidenceGaps?.some((gap) => gap !== 'skipped')
+          && !cmd.stdout.includes('[output truncated;') && !cmd.stderr.includes('[output truncated;')) {
           return { ...base, status: 'passed', evidence: ref + ' passed' };
         }
         return { ...base, status: 'unverified', evidence: ref + (marker === 'SKIP' ? ' skipped' : ' missing or ambiguous result') };

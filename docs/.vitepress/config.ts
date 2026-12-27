@@ -20,7 +20,7 @@ const mermaidOptimizeDeps = [
 const config = withMermaid(defineConfig({
   base,
   title: 'Wukong CLI Docs',
-  description: 'Wukong Code is an independent QA partner for developers. Get started with Fiery Eyes in 0.2.0 and read the 72 Transformations plan for 0.3.0.',
+  description: 'Wukong Code is an independent QA partner for developers. Get started with Fiery Eyes in 0.2.0 and try the 0.3.0 browser preview.',
   lang: 'en-US',
 
   head: [
@@ -34,7 +34,7 @@ const config = withMermaid(defineConfig({
     nav: [
       { text: 'User Guide', link: '/user-guide' },
       { text: 'Release Notes', link: '/releases/0.2.0' },
-      { text: '0.3.0 Plan', link: '/design/0.3.0-72-transformations' },
+      { text: '0.3.0 Preview', link: '/design/0.3.0-72-transformations' },
     ],
     sidebar: [
       {
@@ -59,7 +59,7 @@ const config = withMermaid(defineConfig({
       {
         text: 'Design and Testing',
         items: [
-          { text: '0.3.0 72 Transformations (Plan)', link: '/design/0.3.0-72-transformations' },
+          { text: '0.3.0 72 Transformations (Preview)', link: '/design/0.3.0-72-transformations' },
           { text: 'Checklist and PR Gate (Preview)', link: '/design/0.3.0-pr-gate' },
           { text: 'Product Design', link: '/design/design' },
           { text: 'Architecture', link: '/tech/architecture' },

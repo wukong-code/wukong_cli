@@ -197,12 +197,13 @@ export function deterministicBlockReasons(
   readonly reasonCode: 'checks_failed' | 'no_executable_checks' | 'risks_blocked' | 'passed';
   readonly summary: string;
 } {
-  const failedCommands = proof.verification.commandResults.filter((cmd) => cmd.status !== 'passed');
+  const failedCommands = proof.verification.commandResults.filter((cmd) =>
+    cmd.status !== 'passed' || (cmd.evidenceGaps?.length ?? 0) > 0);
   if (failedCommands.length > 0) {
     return {
       blocked: true,
       reasonCode: 'checks_failed',
-      summary: `${String(failedCommands.length)} deterministic check(s) failed or could not run.`,
+      summary: `${String(failedCommands.length)} deterministic check(s) failed or lack complete evidence.`,
     };
   }
   if (proof.verification.commandResults.length === 0) {

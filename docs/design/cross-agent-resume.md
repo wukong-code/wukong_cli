@@ -34,4 +34,4 @@ Check the actual files, current branch and working tree before using a claim fro
 
 To continue implementation, use the imported context or edit the proposed goal for a bounded Loop. Confirm the current workspace, project checks, model and limits in Preflight. A proposed goal cannot start work or authorize changes by itself.
 
-Session handoff is separate from the planned [0.3.0 QA workflow](0.3.0-72-transformations.md), which would reuse a task ID and observed steps to verify a fix.
+Session handoff is separate from the experimental [0.3.0 QA workflow](0.3.0-72-transformations.md), which reuses a task ID and observed steps to verify a fix.

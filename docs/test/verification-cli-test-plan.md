@@ -20,7 +20,7 @@ Use the installed help to establish which build is under test. For the [PR Gate]
 
 Exercise MCP and client integrations in isolation first. Record a simulated protocol exchange separately from a real application session. A mock Check or comment does not prove a live GitHub write.
 
-## Planned 0.3.0 acceptance
+## 0.3.0 source preview acceptance
 
 | Stage | Cases | Required observation |
 |---|---|---|
@@ -29,5 +29,22 @@ Exercise MCP and client integrations in isolation first. Record a simulated prot
 | Independent discovery | Supply only the goal, allowed actions and baseline. Keep the solution and later regression tests hidden. | Record who suggested the variation, who ran it and what intervention was needed. |
 | Verify a fix | Test original, repaired and reverted builds. Vary the artifact at the same revision and change an assertion. | Replay the same frozen case. Reject stale evidence. A startup failure is not a reproduced defect. |
 | Coding clients | Start, retrieve and replay the same task in Codex and Claude Code independently. | Record real client evidence, missing model access, safe stopping, redaction and any untested path. |
+| Regression tests | Preview a Playwright Test, Vitest or Node test. Change the project before approving. Retry with an up-to-date digest and try to overwrite the result. | An outdated approval writes nothing. Approved bytes match the preview. The generated test fails for the observed defect and passes after the fix. |
+
+### Reproduce the browser checks
+
+Build the [local demo](../user-guide.md#try-72-transformations-from-source) and install its Chromium shell. The following tests start their own loopback servers. Run them from the repository root.
+
+```sh
+export WUKONG_EXPLORATION_E2E=1
+export WUKONG_EXPLORATION_BIN="$PWD/apps/wukong/dist/explore-030/main.mjs"
+pnpm exec vitest run --maxWorkers=2 packages/verification/test \
+  apps/wukong/test/cli/explore.test.ts apps/wukong/test/cli/mcp.test.ts \
+  apps/wukong/test/e2e/exploration.e2e.test.ts
+```
+
+The browser cases are opt-in. The process tests also require the absolute path to a built CLI. They send SIGINT on POSIX, check the saved task from a second process and start a real stdio MCP server. The planner tests use controlled responses and do not call a provider.
+
+For client acceptance, use the same demo with a separate temporary project and Wukong home for each client. Start the CLI's MCP server with the experiment enabled, supply the goal and URL only, record the returned task ID, and call the report tool. Restart the demo with `--fixed` and replay by ID. Check that the denied cases say `verified_fix` while the normal path says `both_passed`. Record the client version and whether a person, the client's tool API or a model initiated the calls. Direct tool calls do not demonstrate autonomous model selection.
 
 See [the complete version plan](../design/0.3.0-72-transformations.md) for priorities, evidence requirements and release criteria.

@@ -67,7 +67,7 @@ const CODEX_CONFIG_REL = '.codex/config.toml';
 const CODEX_AGENTS_REL = 'AGENTS.md';
 
 const CLAUDE_MCP_TIP =
-  'Optional MCP tip: run `claude mcp add wukong -- wukong mcp` to expose wukong_check / wukong_gate / wukong_summary tools in Claude Code.';
+  'Optional MCP tip: run `claude mcp add wukong -- wukong mcp` to expose wukong_check / wukong_gate / wukong_summary tools in Claude Code. With WUKONG_CODE_EXPERIMENTAL_EXPLORE=1, explicitly request wukong_explore on a disposable local page, then wukong_explore_report or wukong_explore_replay by task ID.';
 
 const MANAGED_CURSOR_RULE_CONTENT = [
   '---',
@@ -99,6 +99,7 @@ const MANAGED_CODEX_AGENTS_BLOCK = [
   CODEX_AGENTS_START,
   '## Wukong Delivery Verification',
   '',
+  '- When the user requests browser QA and the experimental tools are enabled, pass only the local test URL and the requirement to `wukong_explore` before coding. Use `wukong_explore_report` to inspect the task and `wukong_explore_replay` with its task ID after the fix. Do not send transcripts, credentials or production URLs. Browser observations cannot establish a full Gate PASS.',
   '- Before declaring coding changes done, run `wukong check` (or MCP tool `wukong_check`) to confirm deterministic checks pass.',
   '- Never claim a full Gate `PASS` from `wukong check` alone; run `wukong gate` (or MCP tool `wukong_gate`) when independent review is needed and summarize readiness with `wukong summary`.',
   CODEX_AGENTS_END,

@@ -4,9 +4,53 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { runVerification } from '../src/verify';
-import { gitAdd, makeTempRepo, writeJson, writeRepoFile } from './helpers';
+import { gitAdd, gitCommit, makeTempRepo, writeJson, writeRepoFile } from './helpers';
 
 describe('runVerification', () => {
+  it('preserves positions in long staged, working-tree and new test files without joining truncated lines', async () => {
+    const cwd = await makeTempRepo('wukong-verify-lines-');
+    const names = ['src/working.test.ts', 'staged test.ts', 'nested/fresh.test.ts'];
+    await writeRepoFile(cwd, names[0]!, 'export {};\n');
+    await gitAdd(cwd);
+    await gitCommit(cwd, 'baseline');
+    const positions = [2, 1501, 3000];
+    const source = Array.from({ length: 3000 }, (_, i) => positions.includes(i + 1)
+      ? "test.skip('case', () => {});" : 'const value' + String(i) + ' = true;').join('\n');
+    for (const name of names) await writeRepoFile(cwd, name, source);
+    await gitAdd(cwd, names[1]);
+    await writeRepoFile(cwd, 'TODO.md', 'test.skip("sample")\n');
+    await writeRepoFile(cwd, 'src/input.tsx', '<input placeholder="Your name" />\n');
+    await gitAdd(cwd, 'src/input.tsx');
+    const result = await runVerification({ cwd, commands: ['node -v'], writeReport: false });
+    expect(result.status).toBe('warning');
+    expect(result.risks).toHaveLength(9);
+    for (const file of names) {
+      expect(result.risks.filter((risk) => risk.file === file).map((risk) => risk.line)).toEqual(positions);
+    }
+  });
+
+  it('distinguishes a process exit from complete test evidence', async () => {
+    const cwd = await makeTempRepo('wukong-check-evidence-');
+    const result = await runVerification({ cwd, writeReport: false, commands: [
+      'node -e "console.log(\'ℹ tests 0\')"',
+      'node -e "console.log(\'ℹ skipped 1\')"',
+      'node -e "console.log(\'a\'.repeat(28000))"',
+      'node -e "console.log(\'Tests 1 failed\')"',
+      'node -e "console.log(\'ℹ skipped 0\')"',
+      'node -e "console.log(\'Tests: 0 failed, 3 passed, 3 total\')"',
+      'node -e "console.log(\'Tests 3 skipped (3)\')"',
+    ] });
+    expect(result.commandResults.map((item) => item.evidenceGaps)).toEqual([
+      ['no_tests'], ['skipped'], ['truncated'], ['masked_failure'], undefined, undefined, ['skipped', 'all_skipped'],
+    ]);
+    expect(result.status).toBe('failed');
+  });
+
+  it('does not accept a failed process piped to a successful formatter', async () => {
+    const cwd = await makeTempRepo('wukong-check-pipe-');
+    const result = await runVerification({ cwd, commands: ['node -e "process.exit(7)" | node -e "process.exit(0)"'], writeReport: false });
+    expect(result.status).toBe('failed');
+  });
   it('runs explicit commands and returns passed when no high risks are present', async () => {
     const cwd = await makeTempRepo('wukong-verify-pass-');
     const result = await runVerification({

@@ -6,6 +6,7 @@ import type { CLIOptions } from './options';
 import { registerAcpCommand } from './sub/acp';
 import { registerCheckCommand } from './sub/check';
 import { registerDoctorCommand } from './sub/doctor';
+import { registerExploreCommand } from './sub/explore';
 import { registerExportCommand } from './sub/export';
 import { registerGateCommand } from './sub/gate';
 import { registerGuardCommand } from './sub/guard';
@@ -39,6 +40,7 @@ export const CLI_CORE_COMMANDS = [
 ] as const;
 
 export const CLI_ADVANCED_COMMANDS = [
+  'explore',
   'integrate',
   'mcp',
   'export',
@@ -194,6 +196,7 @@ export function createProgram(
     .addOption(new Option('--auto-approve').hideHelp());
 
   registerExportCommand(program);
+  registerExploreCommand(program);
   registerInitCommand(program);
   registerCheckCommand(program);
   registerGateCommand(program);

@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 
 export interface CapturedProcess {
   readonly exitCode: number | null;
@@ -22,7 +23,19 @@ export function runShellCommand(
   command: string,
   options: { readonly cwd: string; readonly timeoutMs?: number; readonly signal?: AbortSignal },
 ): Promise<CapturedProcess> {
+  // A successful formatter at the end of a pipe must not hide a failed check.
+  if (hasPipeline(command) && supportsPipefail()) {
+    return runFile('/bin/bash', ['--noprofile', '--norc', '-o', 'pipefail', '-c', command], options);
+  }
   return runSpawn(command, [], { cwd: options.cwd, shell: true, timeoutMs: options.timeoutMs, signal: options.signal });
+}
+
+export function supportsPipefail(): boolean {
+  return process.platform !== 'win32' && existsSync('/bin/bash');
+}
+
+export function hasPipeline(command: string): boolean {
+  return /(?<!\|)\|(?!\|)/u.test(command.replaceAll(/'[^']*'|"(?:[^"\\]|\\.)*"|\\./gu, ''));
 }
 
 function runSpawn(

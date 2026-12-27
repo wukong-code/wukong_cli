@@ -26,6 +26,24 @@ function diffFor(file: string, addedLines: readonly string[], newStart = 10): st
 }
 
 describe('scanRisks added-line rules', () => {
+  it('distinguishes executable calls from example strings, comments and patterns', () => {
+    const risks = scanRisks({
+      git: inspection({
+        diffText: diffFor('src/events.test.ts', [
+          'const example = "test.skip(1)";',
+          "const log = 'console.log(1)';",
+          '// it.only("diagnostic", run)',
+          'const matcher = /todo|placeholder|test.skip/iu;',
+          'const readme = "TODO.md";',
+          '// A placeholder attribute or a link to TODO.md is not unfinished code.',
+          "'const matcher = /todo|placeholder|test.skip/iu;',",
+          'const text = "hello"; test.skip(text, run);',
+        ], 10),
+      }),
+    });
+    expect(risks).toEqual([expect.objectContaining({ id: 'diff.skipped_test_added', line: 17 })]);
+  });
+
   it('flags placeholder markers with file and line location', () => {
     const risks = scanRisks({
       git: inspection({

@@ -22,7 +22,7 @@ const CONFIG_PATHS = [
   '.wukong/review-policy.md',
 ] as const;
 
-const NON_GIT_SOURCE_PATTERN = /(?:^|\/)(?:Dockerfile|Makefile)$|\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|kts|swift|rb|php|cs|c|cc|cpp|cxx|h|hh|hpp|hxx|vue|svelte|sql|sh|toml|ya?ml|json)$/iu;
+const NON_GIT_SOURCE_PATTERN = /(?:^|\/)(?:Dockerfile|Makefile)$|\.(?:[cm]?[jt]sx?|html?|css|scss|less|py|go|rs|java|kt|kts|swift|rb|php|cs|c|cc|cpp|cxx|h|hh|hpp|hxx|vue|svelte|sql|sh|toml|ya?ml|json)$/iu;
 const NON_GIT_SKIPPED_DIRECTORIES = new Set([
   '.git', '.next', '.turbo', '.wukong', 'build', 'coverage', 'dist', 'node_modules', 'out', 'target',
 ]);

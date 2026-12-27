@@ -8,7 +8,7 @@
 2. Run `wukong check`. It reruns the project checks and flags risks without calling a model. Project scripts may use the network. A successful check leaves the reviewer marked `not_run`.
 3. If you want a second opinion, confirm the provider, data destination and cost before running `wukong gate --summary`. Only the checks plus a successful fresh review can produce a full Gate `PASS`. Use `wukong summary` for past results.
 
-**Planned for [v0.3.0 · 72 Transformations](design/0.3.0-72-transformations.md).** Wukong would try different paths through a local web app. Fiery Eyes would verify the evidence and replay the same case after a fix. This requires new work beyond the preview below.
+**[Try 72 Transformations from source](#try-72-transformations-from-source).** The opt-in 0.3.0 preview can exercise a local web page in Chromium before and after a fix. The stable v0.2.0 download does not include this command.
 
 ### Working with Codex or Claude Code
 
@@ -516,6 +516,79 @@ pnpm --filter @wukong.today/code run typecheck
 pnpm -C apps/wukong run dev:cli-only --help
 pnpm -C apps/wukong run dev:cli-only -- login --help
 ```
+
+## Try 72 Transformations from source
+
+The 0.3.0 browser workflow is experimental. The stable download still provides Fiery Eyes without requiring a browser. Use a trusted local test server with disposable data. The project under test stays in your working directory and Wukong keeps its tasks in your private Wukong home.
+
+### Run the copy demo
+
+From a checkout of this source preview with the repository's Node and pnpm versions, build the CLI and install the matching Chromium headless shell. These commands use a POSIX shell.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --dir apps/wukong exec tsdown --no-clean --out-dir dist/explore-030
+node apps/wukong/node_modules/playwright-core/cli.js install chromium --only-shell
+node apps/wukong/test/fixtures/explore.mjs
+```
+
+In a second terminal in the same checkout, run the development build. The first command with a URL suggests a goal without clicking. The next command starts the test.
+
+```sh
+export WUKONG_CODE_EXPERIMENTAL_EXPLORE=1
+CLI="$PWD/apps/wukong/dist/explore-030/main.mjs"
+node "$CLI" explore http://127.0.0.1:5820/download
+node "$CLI" explore http://127.0.0.1:5820/download --goal "Copy the command. Never show success if copying fails."
+```
+
+The fixture deliberately shows success when both copy methods fail. Expect a passing normal path, a reproduced failure on the denied paths, and exit code 1. Save the task ID printed at the top of the report.
+
+Stop the first terminal's server with Ctrl+C and restart it on the same port with `node apps/wukong/test/fixtures/explore.mjs --fixed`. In the second terminal replace the example ID with yours.
+
+```sh
+TASK=q0123456789abcdef
+node "$CLI" explore --replay "$TASK"
+node "$CLI" explore --report "$TASK" --json
+```
+
+Look for `verified_fix` on the denied paths and `both_passed` on the normal control. Restart the original server and repeat the replay to see the regression since the previous run. No application code is edited. The test never executes the copied text.
+
+### Run against your own test page
+
+Start your project with its existing development command. Run the CLI from that workspace or supply `--cwd`. Use one loopback HTTP(S) URL without credentials, query strings or a fragment. Wukong retrieves the page and same-origin static assets. It restricts navigation, blocks redirects and external traffic, and starts with empty browser storage. Pages that require remote data, authentication or additional navigation may remain unverified.
+
+| Goal | Conditions and evidence |
+|---|---|
+| Copy a displayed value | Wukong compares the nearest unambiguous code sample with text inserted into a separate field. A virtual clipboard simulates access and denial. Desktop and narrow cases use fresh contexts. |
+| Open a panel | Use `--goal "Expand details" --target "Expand" --expect "Details ready"`. The named control must be unique and the exact feedback must become visible. A page change alone cannot prove correctness. |
+| Check a first visit | Use `--goal 'Show "Welcome"'` or specify `--expect`. Add `--locale fr-FR` to change the browser locale. An emulated viewport does not establish physical device support. |
+| Submit a disposable form | On the demo's `/form` page, use `--goal "Submit a form exactly once" --fixture --expect "Saved"`. The preview supports a single non-sensitive field and intercepts same-origin POSTs. It tries invalid input, correction, a double click and recovery after a simulated failed request. Counts describe observed requests only. |
+| Check a reset rule | On `/counter` use `--fixture --goal "Five consecutive failures reach the limit. Success resets the count."`. This checks a disposable `data-wukong-counter` with Failure and Success buttons and one numeric output. No login or account is involved. |
+
+Each invocation defaults to 80 operations and 60 seconds. Use `--steps` (1–250) and `--seconds` (1–180) at task creation. Ctrl+C stops the run. Use `--resume ID` after an interruption on the same build, or `--replay ID` after changing it. A changed requirement or assertion requires a new baseline. An address that cannot be inspected, an inaccessible control and an execution error have different outcomes.
+
+### Inspect, share or remove evidence
+
+- `explore --list` lists task IDs for the workspace. `--report ID` prints a shareable Markdown summary. Add `--json` for structured output. Saved reports are historical. Replay to check the server currently at that URL.
+- A complete run with all cases passing exits 0. A finding, clarification, stop or inconclusive comparison exits 1. Invalid input or an execution error exits 2. Browser results always have `reviewer: not_run` and `fullGatePass: false`. They do not authorize a merge or release.
+- `--evidence ID` reveals the private goal, case and screenshot names locally. `--capture` at creation enables masked failure screenshots. Visible page text can still be sensitive. Review it locally before sharing. `--evidence ID --attachment NAME --out picture.png` copies one attachment to a new file in the workspace. `--delete ID --yes` removes the stored task and its attachments. Copies you exported separately remain.
+- `--export ID` previews a regression test. Use `--framework playwright`, `vitest` or `node` to pick a framework already declared by your project. Review the source and path. Repeat the command with `--approve DIGEST` to create exactly that file. Existing files are never overwritten. The generated test runs a frozen case through the CLI. Set `WUKONG_TEST_URL` and, if needed, `WUKONG_BIN` to the development executable before running the project's test runner.
+
+### Use a coding client or an optional planner
+
+Start the preview's MCP server with `node "$CLI" mcp --cwd "$PWD"`. Configure the client to pass `WUKONG_CODE_EXPERIMENTAL_EXPLORE=1` to that server. Keep the same workspace and Wukong home across calls. Ask Codex or Claude Code to call `wukong_explore` with just `url` and `goal`, read `wukong_explore_report` with `taskId` and call `wukong_explore_replay` after editing the app. A stopped task accepts `resume: true` through the replay tool. The client must explicitly request QA. Stop hooks never initiate browser exploration.
+
+The default planner selects deterministic templates offline. For one additional condition, explicitly select `--planner codex`, `claude` or `gemini` and add `--consent-model`. The chosen CLI provider receives the goal, abstract control type and supported conditions. Provider charges may apply. Never include secrets. Only a bounded viewport, activation method and clipboard permission can be proposed. A missing model or invalid proposal falls back to the templates. Replays use the frozen case without a model call.
+
+An experimental native executable needs a separate trusted driver installation. For example, install it under your Wukong home.
+
+```sh
+DRIVER="${WUKONG_CODE_HOME:-$HOME/.wukong}/tools/browser"
+npm install --prefix "$DRIVER" --ignore-scripts --no-save playwright-core@1.66.1
+node "$DRIVER/node_modules/playwright-core/cli.js" install chromium --only-shell
+```
+
+For a different trusted installation, set `WUKONG_PLAYWRIGHT_ROOT` to the absolute directory containing `node_modules/playwright-core`. An optional `WUKONG_CHROMIUM_EXECUTABLE` points to a trusted browser binary. The CLI never installs software automatically.
 
 ## Common misconceptions
 

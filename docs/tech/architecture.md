@@ -35,6 +35,6 @@ A bounded Loop can implement a change, run the agreed checks, review the result 
 
 - The local MCP server in development exposes checks, a Gate and recorded summaries. Project-level client integrations are separate from the stable 0.2.0 command set.
 - The [PR and checklist preview](../design/0.3.0-pr-gate.md) binds evidence to explicit requirements or a committed diff. A missing observation still needs to be reported even if a command exits successfully.
-- The [0.3.0 plan](../design/0.3.0-72-transformations.md) proposes an isolated browser operating the developer's application. It would reuse task IDs and evidence across client handoffs. The bundled local Web client is a different component.
+- The [0.3.0 source preview](../design/0.3.0-72-transformations.md) uses a lazy Playwright driver and a fresh Chromium context per attempt. The CLI and MCP handlers share the same task store, case schema and comparison logic in `apps/wukong/src/cli/lib/explore`. Replay runs frozen operations without asking a planner. The bundled local Web client is a different component.
 
 Keep a model suggestion, an observed browser result and an independent Gate verdict separate in every client. See the [verification plan](../test/verification-cli-test-plan.md) for acceptance cases.

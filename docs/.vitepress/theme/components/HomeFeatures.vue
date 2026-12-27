@@ -47,8 +47,8 @@ const features: Feature[] = [
   },
   {
     icon: '🛠️',
-    title: '72 Transformations · 0.3.0 plan',
-    desc: 'Read how Wukong would try different user paths, reproduce failures and verify fixes with Fiery Eyes.',
+    title: '72 Transformations · 0.3.0 preview',
+    desc: 'Try different user paths on a local page and replay a finding after a fix.',
     href: '/design/0.3.0-72-transformations',
   },
   {

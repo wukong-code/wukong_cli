@@ -207,6 +207,9 @@ importers:
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
+      playwright-core:
+        specifier: 1.66.1
+        version: 1.66.1
       postject:
         specifier: 1.0.0-alpha.6
         version: 1.0.0-alpha.6
@@ -627,7 +630,11 @@ importers:
 
   packages/telemetry: {}
 
-  packages/verification: {}
+  packages/verification:
+    dependencies:
+      js-tokens:
+        specifier: 10.0.0
+        version: 10.0.0
 
 packages:
 
@@ -4700,6 +4707,11 @@ packages:
 
   pkg-pr-new@0.0.75:
     resolution: {integrity: sha512-u9mdErTewKSMsr+ceCt8VcNuNP0ro5AXiPXhUVApuEyqr2Zlvt+DdCFBcm+yGWN8mhOdZJ27meIDbnoZgfzpOw==}
+    hasBin: true
+
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
+    engines: {node: '>=20'}
     hasBin: true
 
   points-on-curve@0.2.0:
@@ -9934,6 +9946,8 @@ snapshots:
   pkce-challenge@5.0.1: {}
 
   pkg-pr-new@0.0.75: {}
+
+  playwright-core@1.66.1: {}
 
   points-on-curve@0.2.0: {}
 

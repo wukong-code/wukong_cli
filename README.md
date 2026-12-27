@@ -4,7 +4,7 @@
 
 **[Fiery Eyes · v0.2.0](docs/releases/0.2.0.md), available now.** Run your project's checks, inspect risks in a change, and request a fresh review. Wukong gives you a summary you can check against the results.
 
-**[72 Transformations · v0.3.0](docs/design/0.3.0-72-transformations.md), planned.** Give Wukong a local web app and a user goal. The plan is to try different paths, reproduce problems and test the fix under the same conditions. Browser exploration is not in the stable download.
+**[72 Transformations · v0.3.0](docs/design/0.3.0-72-transformations.md), source preview.** Give Wukong a local test page and a user goal. Reproduce a failure in Chromium and replay the same steps after a fix. [Try the local demo](docs/user-guide.md#try-72-transformations-from-source). The stable download does not include browser exploration.
 
 Free, local-first, bring-your-own-key CLI for macOS, Linux, and Windows.
 

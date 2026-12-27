@@ -11,6 +11,7 @@ import {
 import { resolveWukongHome, sanitizeCliReviewerText } from '@wukong/wukong-sdk';
 import { z } from 'zod';
 
+import { registerExplorationTools } from '#/cli/lib/explore/mcp';
 import {
   handleCheck,
   resolveCheckDeps,
@@ -40,6 +41,8 @@ export const WUKONG_MCP_TOOL_NAMES = [
 ] as const;
 
 export interface WukongMcpServerOptions {
+  readonly enableExploration?: boolean;
+  readonly stopSignal?: AbortSignal;
   readonly defaultCwd?: () => string;
   readonly homeDir?: () => string | undefined;
   readonly version?: string;
@@ -563,5 +566,8 @@ export function createWukongMcpServer(options: WukongMcpServerOptions = {}): Mcp
     },
   );
 
+  if (options.enableExploration) {
+    registerExplorationTools(server, getDefaultCwd(), getHomeDir(), options.stopSignal);
+  }
   return server;
 }
