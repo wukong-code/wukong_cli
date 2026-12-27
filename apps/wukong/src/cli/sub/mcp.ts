@@ -6,6 +6,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import type { Command } from 'commander';
 
 import { createWukongMcpServer, redirectConsoleToStderr } from '#/cli/lib/mcp-server';
+import { explorationEnabled } from '#/cli/lib/explore/engine';
 
 interface WritableLike {
   write(chunk: string): boolean;
@@ -36,8 +37,12 @@ export interface McpCommandDeps {
  */
 export async function runStdioMcpServer(options: McpServerRunOptions): Promise<void> {
   const restoreConsole = redirectConsoleToStderr(options.stderr);
+  const stop = new AbortController();
+  const enableExploration = await explorationEnabled().catch(() => false);
   const server = createWukongMcpServer({
     defaultCwd: () => options.defaultCwd,
+    enableExploration,
+    stopSignal: stop.signal,
   });
   const transport = new StdioServerTransport(
     options.stdin as Readable,
@@ -60,8 +65,8 @@ export async function runStdioMcpServer(options: McpServerRunOptions): Promise<v
       finish();
     };
 
-    const onEnd = (): void => finish();
-    const onSig = (): void => finish();
+    const onEnd = finish;
+    const onSig = finish;
 
     options.stdin.once('end', onEnd);
     options.stdin.once('close', onEnd);
@@ -84,6 +89,7 @@ export async function runStdioMcpServer(options: McpServerRunOptions): Promise<v
     await server.connect(transport);
     await closedPromise;
   } finally {
+    stop.abort();
     cleanup?.();
     await server.close().catch(() => {});
     restoreConsole();

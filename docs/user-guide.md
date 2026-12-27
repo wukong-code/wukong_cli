@@ -1,12 +1,20 @@
 # Wukong Code User Guide
 
-> Scope: the current `wukong_cli`; stable binary is `v0.1.2`.
-> Updated: 2026-10-24.
-> Idea: give Wukong a goal and let it loop through Goal → Write → Check → Review → Fix until no blocking finding remains.
-> Version boundary: `0.1.2` keeps the free, local-first, BYOK Trusted Local Loop and publishes the CLI source under MIT. Full multi-layer coverage schema, direct-shell content/PATH attestation, and a price database remain deferred. There is no paid plan, subscription entitlement, team policy, or PR-gate commitment.
+## Check a change with Fiery Eyes · v0.2.0
 
-See the [0.1.2 release notes](releases/0.1.2.md) for features, the local Web stub,
-verification evidence, and the release integrity contract.
+[Fiery Eyes](releases/0.2.0.md) is Wukong Code’s independent verification workflow. Start in a trusted project with its dependencies installed.
+
+1. Run `wukong init` and inspect the commands in `.wukong/checks.json`. Initialization writes configuration.
+2. Run `wukong check`. It reruns the project checks and flags risks without calling a model. Project scripts may use the network. A successful check leaves the reviewer marked `not_run`.
+3. If you want a second opinion, confirm the provider, data destination and cost before running `wukong gate --summary`. Only the checks plus a successful fresh review can produce a full Gate `PASS`. Use `wukong summary` for past results.
+
+**[Try 72 Transformations from source](#try-72-transformations-from-source).** The opt-in 0.3.0 preview can exercise a local web page in Chromium before and after a fix. [Set up the installed v0.3.0 CLI](releases/0.3.0.md) to use this command without building from source.
+
+### Working with Codex or Claude Code
+
+You can leave your coding session open. Once the agent has edited the files, check the working tree from a separate terminal. You do not need to import the conversation. For an independent model review, include the original goal in `wukong gate --objective "Lock after five consecutive failures" --summary`. Inspect the findings, let the coding agent change the implementation, then rerun the same checks. The v0.2.0 Gate does not interact with the app in a browser.
+
+## Telemetry
 
 For the telemetry wire fields, the single endpoint, the local 7-day failure queue,
 and how to opt out, see the [CLI telemetry contract](operations/cli-telemetry.md).
@@ -29,6 +37,42 @@ Linux installs can upgrade directly with `wukong upgrade`.
 On Windows, download the x64 or ARM64 archive from the
 [download page](https://wukong.today/download).
 
+## Catch a skipped login test
+
+Try this with v0.2.0, Git and Node.js 22 or newer. In an empty directory outside your project, save the following as `login.test.mjs`. Staging the file makes the new `test.skip` visible in the diff.
+
+```js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+// This simplified login accepts a valid password even after five failures.
+const login = valid => valid ? 'signed in' : 'denied';
+
+test('valid password', () => assert.equal(login(true), 'signed in'));
+test('wrong password', () => assert.equal(login(false), 'denied'));
+
+test.skip('lock after five failures', () => {
+  for (let i = 0; i < 5; i++) login(false);
+  assert.equal(login(true), 'locked');
+});
+```
+
+```sh
+git init
+git add -- login.test.mjs
+node --test login.test.mjs
+wukong check --command "node --test login.test.mjs" --json
+wukong check --strict --command "node --test login.test.mjs" --json
+```
+
+| Run | What the result means |
+|---|---|
+| Node tests | Two pass, one is skipped. Exit 0 tells you nothing about lockout. |
+| `wukong check` | Exit 0 with a `warning` on line 10. The reviewer is `not_run`. |
+| `wukong check --strict` | Exit 1 with `failed`. The added skip blocks the check without a model call. |
+
+Change `test.skip` to `test` and rerun `node --test login.test.mjs`. The assertion now fails. After five failed attempts, the next valid password still signs the user in. Fiery Eyes flagged the missing test. Running the test exposed the bug.
+
 ## Run from source
 
 ```bash
@@ -49,7 +93,7 @@ Homebrew formula, and the old `@wukong.today/wukong-cli` package name is not
 published. The runtime recognizes a Homebrew install origin, which does not mean
 a public formula exists.
 
-## Five-minute quick start
+## Optional walkthrough for the development CLI
 
 ### 1. See the command surface
 
@@ -348,6 +392,10 @@ system, tool, and synthetic content.
 
 | Command | Status | Purpose |
 |---|---|---|
+| `wukong init` | v0.2.0 | Detect tooling and write project verification settings |
+| `wukong check` | v0.2.0 | Run project checks and scan for risks without an AI reviewer |
+| `wukong gate` | v0.2.0 | Run checks and an independent fresh review |
+| `wukong summary` | v0.2.0 | Show a previously recorded, sanitized result |
 | `wukong` | implemented | Start the interactive TUI |
 | `wukong -p <prompt>` | implemented | Run one prompt and print the result |
 | `wukong provider` | implemented | Configure the BYOK LLM provider, API key, and default model |
@@ -389,33 +437,16 @@ system, tool, and synthetic content.
 See the [updates and announcements contract](operations/updates-and-announcements.md)
 for the full behavior.
 
-## Verification command status
+## Advanced verification tools
 
-The local verification loop is complete for P0:
-
-| Command | Planned role | Status |
-|---|---|---|
-| `wukong verify` | Verify current changes locally with an evidence report | Implemented |
-| `wukong scan` | Read-only risk scan | Implemented |
-| `wukong guard` | Confirm/block high-risk commands | Implemented; P0 does not edit shell profiles |
-| `wukong proof` | Merge Proof Report (verify + scan) | Implemented |
-| `wukong judge` | Deterministic review-only verdict | Implemented |
-| `wukong loop` | Local loop until checks and the read-only reviewer pass | Implemented for CLI and TUI; structured multi-finding results, only blocking findings stop the Loop |
-| `wukong review` | Project review policy and local finding feedback | `init`, `feedback`, `stats` implemented |
-| `wukong_verify` agent tool | Let the agent verify before claiming done | Implemented as a builtin agent-core tool |
-| `/verify`, `/scan`, `/guard`, `/goal`, `/proof`, `/judge`, `/loop` | TUI equivalents | Implemented |
-| `wukong sync` | Cloud sync | Waiting for the new base API and local data model |
-| `wukong today` | Local Loop briefing: local stats + focus, no network | Implemented; no visible TUI `/today` command currently |
-
-Details: [commercial refactor implementation plan](tech/commercial-refactor-implementation.md)
-(internal engineering record, in Chinese).
+Use `wukong help --all` to find diagnostic commands. `verify`, `scan`, `proof` and `judge` inspect specific parts of the verification process. They cannot substitute for an independent Gate review. For a bounded coding task use `wukong loop`, which may stop without a pass.
 
 ## 0.0.12 compatibility
 
 The legacy `--until verify-pass`, `scan-clean`, and `judge-pass` arguments are
 still accepted and map to `proof-pass`. Resuming 0.0.11 Goal records applies the
 same migration without rewriting history. See the
-[compatibility matrix](design/0.0.12-compatibility.md) (internal record, in Chinese).
+[compatibility matrix](design/0.0.12-compatibility.md).
 
 ## Local data
 
@@ -433,6 +464,51 @@ Prefer a temporary home for testing so real configuration stays clean:
 WUKONG_CODE_HOME=/tmp/wukong-test pnpm -C apps/wukong run dev:cli-only -- doctor
 ```
 
+## Required evidence (opt-in preview)
+
+In a trusted repository with dependencies installed, preview configuration with `wukong init --dry-run`. It does not write project settings, execute scripts or probe a model. Run `wukong init` when ready. Review the commands in `.wukong/checks.json`. The v0.2.0 download supports actual initialization only.
+
+Agree on the task, conditions and expected results. Save the following example as `.wukong/acceptance.json` inside the workspace. It expects an existing `npm test` check. Checklist strings only identify commands already selected for this run.
+
+```json
+{
+  "version": 1,
+  "task": "Verify login",
+  "required": [
+    { "id": "L1", "requirement": "Valid password allows login", "command": "npm test" },
+    { "id": "M1", "requirement": "Mobile layout reviewed", "manual": true }
+  ]
+}
+```
+
+Have your trusted test print exactly one line to stdout per ID after its assertion, e.g. `WUKONG_EVIDENCE L1 PASS`, `WUKONG_EVIDENCE L1 FAIL` or `WUKONG_EVIDENCE L1 SKIP`. Multiple IDs can share a command. Missing, ambiguous, skipped or unmatched results block acceptance. Timeouts, unavailable commands and the reserved runner exit code 2 indicate execution errors. Review changes to the tests themselves.
+
+```sh
+export WUKONG_CODE_EXPERIMENTAL_ACCEPTANCE=1
+wukong check --checklist .wukong/acceptance.json
+```
+
+Local scripts may access the network. Check runs without AI review. Add `--report ../check.md` for a local report. The first run returns 1 until M1 is confirmed. After inspecting mobile layout, confirm M1 for this run only. Automated requirements cannot be confirmed manually. Confirm provider, cost and data destination before sending the task, evidence and review context to a reviewer.
+
+```sh
+wukong gate --checklist .wukong/acceptance.json --confirm M1 --summary
+```
+
+Full PASS requires all mandatory evidence, project checks, risk policy and fresh review. Missing or failed items produce NEEDS_WORK. Execution failures produce ERROR. Inspect changes to tests and acceptance rules separately. Share only the reviewed card. Rerun after changes to code, rules, checklist or objective. Compare a new objective with the original `--objective` via `wukong summary --run <runId> --objective "<current goal>"`. Stale cards are historical. Never fall back to a previous success after a failure.
+
+## Review committed PR changes (preview)
+
+Use a clean checkout of the PR head with full history, dependencies and a configured reviewer.
+Supply the full base and head commit IDs from the pull request.
+
+```sh
+WUKONG_CODE_EXPERIMENTAL_PR_GATE=1 wukong gate --ci \
+  --base "$BASE_SHA" --head "$HEAD_SHA" --summary
+```
+
+The diff spans the merge base through the head. Exit codes are 0 for PASS, 1 for NEEDS_WORK and 2 for ERROR.
+See the [Action guide](https://github.com/wukong-code/wukong-code/blob/main/docs/pr-gate.md) for permissions and a real PR replay.
+
 ## Development checks
 
 ```bash
@@ -440,6 +516,79 @@ pnpm --filter @wukong.today/code run typecheck
 pnpm -C apps/wukong run dev:cli-only --help
 pnpm -C apps/wukong run dev:cli-only -- login --help
 ```
+
+## Try 72 Transformations from source
+
+The 0.3.0 browser workflow is experimental. The stable download still provides Fiery Eyes without requiring a browser. Use a trusted local test server with disposable data. The project under test stays in your working directory and Wukong keeps its tasks in your private Wukong home.
+
+### Run the copy demo
+
+From a checkout of this release with the repository's Node and pnpm versions, build the CLI and install the matching Chromium headless shell. These commands use a POSIX shell.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --dir apps/wukong exec tsdown --no-clean --out-dir dist/explore-030
+node apps/wukong/node_modules/playwright-core/cli.js install chromium --only-shell
+node apps/wukong/test/fixtures/explore.mjs
+```
+
+In a second terminal in the same checkout, run the development build. The first command with a URL suggests a goal without clicking. The next command starts the test.
+
+```sh
+export WUKONG_CODE_EXPERIMENTAL_EXPLORE=1
+CLI="$PWD/apps/wukong/dist/explore-030/main.mjs"
+node "$CLI" explore http://127.0.0.1:5820/download
+node "$CLI" explore http://127.0.0.1:5820/download --goal "Copy the command. Never show success if copying fails."
+```
+
+The fixture deliberately shows success when both copy methods fail. Expect a passing normal path, a reproduced failure on the denied paths, and exit code 1. Save the task ID printed at the top of the report.
+
+Stop the first terminal's server with Ctrl+C and restart it on the same port with `node apps/wukong/test/fixtures/explore.mjs --fixed`. In the second terminal replace the example ID with yours.
+
+```sh
+TASK=q0123456789abcdef
+node "$CLI" explore --replay "$TASK"
+node "$CLI" explore --report "$TASK" --json
+```
+
+Look for `verified_fix` on the denied paths and `both_passed` on the normal control. Restart the original server and repeat the replay to see the regression since the previous run. No application code is edited. The test never executes the copied text.
+
+### Run against your own test page
+
+Start your project with its existing development command. Run the CLI from that workspace or supply `--cwd`. Use one loopback HTTP(S) URL without credentials, query strings or a fragment. Wukong retrieves the page and same-origin static assets. It restricts navigation, blocks redirects and external traffic, and starts with empty browser storage. Pages that require remote data, authentication or additional navigation may remain unverified.
+
+| Goal | Conditions and evidence |
+|---|---|
+| Copy a displayed value | Wukong compares the nearest unambiguous code sample with text inserted into a separate field. A virtual clipboard simulates access and denial. Desktop and narrow cases use fresh contexts. |
+| Open a panel | Use `--goal "Expand details" --target "Expand" --expect "Details ready"`. The named control must be unique and the exact feedback must become visible. A page change alone cannot prove correctness. |
+| Check a first visit | Use `--goal 'Show "Welcome"'` or specify `--expect`. Add `--locale fr-FR` to change the browser locale. An emulated viewport does not establish physical device support. |
+| Submit a disposable form | On the demo's `/form` page, use `--goal "Submit a form exactly once" --fixture --expect "Saved"`. The preview supports a single non-sensitive field and intercepts same-origin POSTs. It tries invalid input, correction, a double click and recovery after a simulated failed request. Counts describe observed requests only. |
+| Check a reset rule | On `/counter` use `--fixture --goal "Five consecutive failures reach the limit. Success resets the count."`. This checks a disposable `data-wukong-counter` with Failure and Success buttons and one numeric output. No login or account is involved. |
+
+Each invocation defaults to 80 operations and 60 seconds. Use `--steps` (1–250) and `--seconds` (1–180) at task creation. Ctrl+C stops the run. Use `--resume ID` after an interruption on the same build, or `--replay ID` after changing it. A changed requirement or assertion requires a new baseline. An address that cannot be inspected, an inaccessible control and an execution error have different outcomes.
+
+### Inspect, share or remove evidence
+
+- `explore --list` lists task IDs for the workspace. `--report ID` prints a shareable Markdown summary. Add `--json` for structured output. Saved reports are historical. Replay to check the server currently at that URL.
+- A complete run with all cases passing exits 0. A finding, clarification, stop or inconclusive comparison exits 1. Invalid input or an execution error exits 2. Browser results always have `reviewer: not_run` and `fullGatePass: false`. They do not authorize a merge or release.
+- `--evidence ID` reveals the private goal, case and screenshot names locally. `--capture` at creation enables masked failure screenshots. Visible page text can still be sensitive. Review it locally before sharing. `--evidence ID --attachment NAME --out picture.png` copies one attachment to a new file in the workspace. `--delete ID --yes` removes the stored task and its attachments. Copies you exported separately remain.
+- `--export ID` previews a regression test. Use `--framework playwright`, `vitest` or `node` to pick a framework already declared by your project. Review the source and path. Repeat the command with `--approve DIGEST` to create exactly that file. Existing files are never overwritten. The generated test runs a frozen case through the CLI. Set `WUKONG_TEST_URL` and, if needed, `WUKONG_BIN` to the development executable before running the project's test runner.
+
+### Use a coding client or an optional planner
+
+Start the preview's MCP server with `node "$CLI" mcp --cwd "$PWD"`. Configure the client to pass `WUKONG_CODE_EXPERIMENTAL_EXPLORE=1` to that server. Keep the same workspace and Wukong home across calls. Ask Codex or Claude Code to call `wukong_explore` with just `url` and `goal`, read `wukong_explore_report` with `taskId` and call `wukong_explore_replay` after editing the app. A stopped task accepts `resume: true` through the replay tool. The client must explicitly request QA. Stop hooks never initiate browser exploration.
+
+The default planner selects deterministic templates offline. For one additional condition, explicitly select `--planner codex`, `claude` or `gemini` and add `--consent-model`. The chosen CLI provider receives the goal, abstract control type and supported conditions. Provider charges may apply. Never include secrets. Only a bounded viewport, activation method and clipboard permission can be proposed. A missing model or invalid proposal falls back to the templates. Replays use the frozen case without a model call.
+
+An experimental native executable needs a separate trusted driver installation. For example, install it under your Wukong home.
+
+```sh
+DRIVER="${WUKONG_CODE_HOME:-$HOME/.wukong}/tools/browser"
+npm install --prefix "$DRIVER" --ignore-scripts --no-save playwright-core@1.66.1
+node "$DRIVER/node_modules/playwright-core/cli.js" install chromium --only-shell
+```
+
+For a different trusted installation, set `WUKONG_PLAYWRIGHT_ROOT` to the absolute directory containing `node_modules/playwright-core`. An optional `WUKONG_CHROMIUM_EXECUTABLE` points to a trusted browser binary. The CLI never installs software automatically.
 
 ## Common misconceptions
 

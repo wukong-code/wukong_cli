@@ -236,3 +236,16 @@ describe('runProof', () => {
     })).rejects.toBeInstanceOf(WorkspaceChangedError);
   });
 });
+
+it('detects another edit inside an untracked directory', async () => {
+  const cwd = await makeTempRepo('wukong-snapshot-');
+  try {
+    await writeRepoFile(cwd, 'new/file.ts', 'one');
+    const first = await createWorkspaceSnapshot({ cwd });
+    await writeRepoFile(cwd, 'new/file.ts', 'two');
+    const second = await createWorkspaceSnapshot({ cwd });
+    expect(first.inputDigest).not.toBe(second.inputDigest);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});

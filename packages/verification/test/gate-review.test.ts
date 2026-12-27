@@ -214,6 +214,20 @@ describe('evaluateStandaloneGateDecision', () => {
     expect(failedChecks.reasonCode).toBe('checks_failed');
     expect(failedChecks.reviewer.status).toBe('not_run');
 
+    const proof = makeProof();
+    const incomplete = evaluateStandaloneGateDecision({
+      proof: makeProof({
+        verification: {
+          ...proof.verification,
+          commandResults: [{ ...proof.verification.commandResults[0]!, evidenceGaps: ['skipped'] }],
+        },
+      }),
+      reviewPolicyLoaded: false,
+    });
+    expect(incomplete.status).toBe('NEEDS_WORK');
+    expect(incomplete.reasonCode).toBe('checks_failed');
+    expect(incomplete.reviewer.status).toBe('not_run');
+
     const emptyChecks = evaluateStandaloneGateDecision({
       proof: makeProof({
         status: 'blocked',

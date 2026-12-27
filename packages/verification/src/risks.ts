@@ -1,3 +1,5 @@
+import jsTokens from 'js-tokens';
+
 import type { ChangedFile, GitInspection, VerificationRisk } from './types';
 
 interface AddedLine {
@@ -6,15 +8,32 @@ interface AddedLine {
   readonly text: string;
 }
 
-const SOURCE_EXTENSIONS = /\.(cjs|cts|go|js|jsx|mjs|mts|py|rs|ts|tsx)$/;
+const SOURCE_EXTENSIONS = /\.(?:[cm]?[jt]sx?|go|py|rs|rb|php|java|kt|swift|vue|svelte|html?|sh|cs|c|cc|cpp|h|hpp|sql)$/iu;
 const TEST_PATH = /(^|\/)(__tests__|tests?|spec)(\/|$)|\.(test|spec)\.[cm]?[jt]sx?$/;
+
+export function isSourcePath(file: string): boolean {
+  return SOURCE_EXTENSIONS.test(file);
+}
+
+export function scanUntrackedSource(file: string, source: string): VerificationRisk[] {
+  const issues: VerificationRisk[] = [];
+  let line = 0;
+  for (const text of source.split('\n')) {
+    for (const issue of risksForAddedLine({ file, line: ++line, text })) {
+      // Untracked source is local-only. Downstream proof and review prompts
+      // receive its location and the reason, never the line itself.
+      issues.push({ ...issue, evidence: '[local untracked source]' });
+    }
+  }
+  return issues;
+}
 
 export function scanRisks(input: {
   readonly git: GitInspection;
   readonly selectedCommands?: readonly string[];
   readonly includeCommandRisks?: boolean;
 }): VerificationRisk[] {
-  const risks: VerificationRisk[] = [];
+  const risks: VerificationRisk[] = [...input.git.localRisks ?? []];
   if (!input.git.isRepo) {
     risks.push({
       id: 'workspace.not_git_repo',
@@ -59,23 +78,58 @@ export function scanRisks(input: {
   return dedupeRisks(risks);
 }
 
+// Interpret code-like examples as text. Comments still carry explicit work
+// markers. A returned literal stub still counts as unfinished work.
+function lineParts(file: string, text: string) {
+  if (!/\.[cm]?[jt]sx?$/iu.test(file)) return { executable: text, markers: text };
+  let executable = '';
+  let markers = '';
+  const tokens = /\.[jt]sx$/iu.test(file) ? jsTokens(text, { jsx: true }) : jsTokens(text);
+  for (const token of tokens) {
+    if (token.type === 'RegularExpressionLiteral') continue;
+    if (token.type.endsWith('Comment')) {
+      const work = token.value.replaceAll(/\b(?:todo|fixme|placeholder)\.(?:mdx?|markdown|rst|txt)\b/giu, '');
+      if (/\b(?:todo|fixme|not implemented|coming soon)\b/iu.test(work)) markers += work;
+      continue;
+    }
+    if (token.type.endsWith('Literal') || token.type.includes('Template') || token.type === 'JSXString' || token.type === 'JSXText') {
+      // Test names, expected output and source fixtures are data. Preserve
+      // explicit stub returns and thrown errors in both tests and product code.
+      if (!TEST_PATH.test(file) || /\b(?:return|throw\s+(?:new\s+)?\w+\s*\()\s*$/u.test(executable)) {
+        markers += token.value;
+      }
+      executable += ' ';
+      continue;
+    }
+    markers += token.value;
+    executable += token.value;
+  }
+  return { executable, markers };
+}
+
 function risksForAddedLine(added: AddedLine): VerificationRisk[] {
+  if (/\.(?:mdx?|markdown|rst|txt|adoc)$/iu.test(added.file)) return [];
   const text = added.text;
-  const lower = text.toLowerCase();
+  if (!/\b(?:todo|fixme|placeholder|not implemented|coming soon|mock|fake|dummy|hardcoded|sample data|describe|it|test|console|debugger)\b/iu.test(text)) return [];
   const risks: VerificationRisk[] = [];
-  if (/\b(todo|fixme|placeholder|not implemented|coming soon)\b/i.test(text)) {
+  // A placeholder attribute or a link to TODO.md is not unfinished code.
+  const { executable, markers } = lineParts(added.file, text);
+  const lower = executable.toLowerCase();
+  const code = markers.replaceAll(/\bplaceholder\s*=\s*(?:"[^"]*"|'[^']*'|\{[^}]*\})/giu, '')
+    .replaceAll(/\b(?:todo|fixme|placeholder)\.(?:mdx?|markdown|rst|txt)\b/giu, '');
+  if (/\b(todo|fixme|placeholder|not implemented|coming soon)\b/i.test(code)) {
     risks.push(makeLineRisk('diff.placeholder_added', 'high', 'Placeholder or unfinished marker added.', added));
   }
   // Test doubles and fixture data are normal inside tests. Treating words such
   // as `mock` as a delivery blocker there creates noisy false positives and
   // can keep an otherwise healthy Loop running forever.
-  if (!TEST_PATH.test(added.file) && /\b(mock|fake|dummy|hardcoded|sample data)\b/i.test(text)) {
+  if (!TEST_PATH.test(added.file) && /\b(mock|fake|dummy|hardcoded|sample data)\b/i.test(markers)) {
     risks.push(makeLineRisk('diff.mock_or_fake_added', 'high', 'Mock/fake/hardcoded implementation marker added.', added));
   }
-  if (/\b(describe|it|test)\.only\b/.test(lower)) {
+  if (/\b(describe|it|test)\.only\b(?=\s*[(.])/u.test(lower)) {
     risks.push(makeLineRisk('diff.only_test_added', 'medium', 'Focused test marker added.', added));
   }
-  if (/\b(describe|it|test)\.skip\b/.test(lower)) {
+  if (/\b(describe|it|test)\.skip\b(?=\s*[(.])/u.test(lower)) {
     risks.push(makeLineRisk('diff.skipped_test_added', 'medium', 'Skipped test marker added.', added));
   }
   if (/\bconsole\.log\b|\bdebugger\b/.test(lower)) {
@@ -95,30 +149,36 @@ function makeLineRisk(
     severity,
     message,
     file: added.file,
-    evidence: added.text.trim(),
+    evidence: isSecretLikePath(added.file) ? '[redacted]' : added.text.trim().slice(0, 320),
   };
   if (added.line === undefined) return base;
   return { ...base, line: added.line };
 }
 
-function parseAddedLines(diffText: string): AddedLine[] {
-  const added: AddedLine[] = [];
+function* parseAddedLines(diffText: string): Generator<AddedLine> {
   let currentFile = '';
   let nextNewLine: number | undefined;
   for (const line of diffText.split('\n')) {
-    if (line.startsWith('+++ b/')) {
-      currentFile = line.slice('+++ b/'.length);
+    if (line.startsWith('diff --git ')) {
+      currentFile = '';
+      nextNewLine = undefined;
+      continue;
+    }
+    if (nextNewLine === undefined && line.startsWith('+++ b/')) {
+      currentFile = line.slice('+++ b/'.length).split('\t')[0]!;
       continue;
     }
     if (line.startsWith('@@')) {
       nextNewLine = parseNewLineStart(line);
       continue;
     }
-    if (!line.startsWith('+') || line.startsWith('+++')) continue;
-    added.push({ file: currentFile, line: nextNewLine, text: line.slice(1) });
-    if (nextNewLine !== undefined) nextNewLine += 1;
+    if (nextNewLine === undefined) {
+      if (currentFile && line.startsWith('+')) yield { file: currentFile, text: line.slice(1) };
+      continue;
+    }
+    if (currentFile && line.startsWith('+')) yield { file: currentFile, line: nextNewLine, text: line.slice(1) };
+    if (line.startsWith('+') || line.startsWith(' ')) nextNewLine += 1;
   }
-  return added;
 }
 
 function parseNewLineStart(hunk: string): number | undefined {

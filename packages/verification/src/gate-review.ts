@@ -1,7 +1,9 @@
+import { renderAcceptance, type AcceptanceReport } from './acceptance';
 import { canonicalDigest, redactCommand } from './finish-line';
 import type { ProofResult } from './proof';
 import type {
   GitInspection,
+  PrRange,
   VerificationCommandResult,
   VerificationRisk,
 } from './types';
@@ -52,6 +54,9 @@ export interface GateReviewerSummary {
 }
 
 export interface GateRunRecord {
+  readonly acceptance?: AcceptanceReport;
+  readonly fingerprint?: ProofResult['workspaceFingerprint'];
+  readonly objectiveDigest?: string;
   readonly schemaVersion: 1;
   readonly runId: string;
   readonly source: 'gate' | 'loop';
@@ -60,6 +65,7 @@ export interface GateRunRecord {
   readonly workspaceName: string;
   readonly objective?: string;
   readonly git: {
+    readonly range?: PrRange;
     readonly isRepo: boolean;
     readonly headSha?: string;
     readonly dirty: boolean;
@@ -191,12 +197,13 @@ export function deterministicBlockReasons(
   readonly reasonCode: 'checks_failed' | 'no_executable_checks' | 'risks_blocked' | 'passed';
   readonly summary: string;
 } {
-  const failedCommands = proof.verification.commandResults.filter((cmd) => cmd.status !== 'passed');
+  const failedCommands = proof.verification.commandResults.filter((cmd) =>
+    cmd.status !== 'passed' || (cmd.evidenceGaps?.length ?? 0) > 0);
   if (failedCommands.length > 0) {
     return {
       blocked: true,
       reasonCode: 'checks_failed',
-      summary: `${String(failedCommands.length)} deterministic check(s) failed or could not run.`,
+      summary: `${String(failedCommands.length)} deterministic check(s) failed or lack complete evidence.`,
     };
   }
   if (proof.verification.commandResults.length === 0) {
@@ -280,6 +287,9 @@ export function buildStandaloneGateReviewPrompt(
     `Head SHA: ${input.proof.workspaceFingerprint.headSha ?? 'unknown'}`,
   ];
 
+  if (input.git.range !== undefined) {
+    sections.push(`PR base SHA: ${input.git.range.baseSha}`, `Diff starts at merge base: ${input.git.range.mergeBaseSha}`);
+  }
   if (input.objective !== undefined && input.objective.trim().length > 0) {
     sections.push('', 'Objective (untrusted user/task description):', JSON.stringify(input.objective.trim()));
   }
@@ -527,6 +537,7 @@ export function renderDeliveryProofCard(
   options: {
     readonly currentHeadSha?: string;
     readonly currentDirty?: boolean;
+    readonly scopeChanged?: boolean;
     readonly homeDir?: string;
   } = {},
 ): string {
@@ -534,6 +545,7 @@ export function renderDeliveryProofCard(
 
   const dirtyDrifted = options.currentDirty === true && !record.git.dirty;
   const staleReasons: string[] = [];
+  if (options.scopeChanged) staleReasons.push('workspace, objective or acceptance rules changed');
   if (options.currentHeadSha !== undefined && record.git.isRepo) {
     if (record.git.headSha === undefined) {
       staleReasons.push(`HEAD initialized at ${options.currentHeadSha.slice(0, 8)} after run`);
@@ -556,6 +568,13 @@ export function renderDeliveryProofCard(
     `- **Revision**: ${formatRevision(record.git)}`,
   ];
 
+  if (record.fingerprint) {
+    lines.push('- **Snapshot**: ' + record.snapshotId, '- **Configuration**: ' + record.fingerprint.configDigest);
+  }
+  if (record.git.range !== undefined) {
+    const { baseSha, headSha, mergeBaseSha } = record.git.range;
+    lines.push(`- **PR base**: \`${baseSha}\``, `- **Head**: \`${headSha}\``, `- **Merge base**: \`${mergeBaseSha}\``);
+  }
   if (record.objective !== undefined && record.objective.trim().length > 0) {
     lines.push(`- **Objective**: ${clean(record.objective.trim())}`);
   }
@@ -570,13 +589,14 @@ export function renderDeliveryProofCard(
   } else {
     lines.push('| Check | Status | Exit | Duration |');
     lines.push('| --- | --- | --- | --- |');
-    for (const check of record.checks) {
-      const cmd = clean(check.command).replaceAll('|', '\\|');
+    for (const [index, check] of record.checks.entries()) {
+      const cmd = (record.acceptance ? '#' + String(index + 1) + ' ' : '') + clean(check.command).replaceAll('|', '\\|');
       const exitLabel = check.exitCode === null ? '-' : String(check.exitCode);
       lines.push(`| \`${cmd}\` | \`${check.status}\` | ${exitLabel} | ${String(check.durationMs)}ms |`);
     }
   }
 
+  if (record.acceptance) lines.push('', renderAcceptance(record.acceptance));
   lines.push('', '### Risk Scan', '');
   if (record.risks.length === 0) {
     lines.push('- No deterministic risk flags raised.');
@@ -632,7 +652,9 @@ export function renderDeliveryProofCard(
   }
 
   lines.push('', '### Next Steps', '');
-  const nextSteps = record.nextSteps.length === 0
+  const nextSteps = staleReasons.length > 0
+    ? ['Historical evidence only. Run Gate again on the current revision before merging.']
+    : record.nextSteps.length === 0
     ? ['No further action required.']
     : record.nextSteps;
   for (const step of nextSteps) {
@@ -650,6 +672,13 @@ export function sanitizeGateRunRecord(
   const clean = (value: string): string => sanitizeProofText(value, homeDir);
   return {
     ...record,
+    acceptance: record.acceptance && {
+      ...record.acceptance,
+      task: clean(record.acceptance.task),
+      rows: record.acceptance.rows.map((row) => ({
+        ...row, requirement: clean(row.requirement), evidence: clean(row.evidence),
+      })),
+    },
     workspaceName: clean(record.workspaceName),
     objective: record.objective === undefined ? undefined : clean(record.objective),
     summary: clean(record.summary),
@@ -754,7 +783,7 @@ function extractSectionFilePath(sectionLines: readonly string[]): string | undef
   return undefined;
 }
 
-function isSecretFilePath(filePath: string): boolean {
+export function isSecretFilePath(filePath: string): boolean {
   return SECRET_FILE_PATH_PATTERNS.some((pattern) => pattern.test(filePath));
 }
 
@@ -883,7 +912,7 @@ function collectBaseUncoveredItems(input: {
   readonly skippedSecretFiles: readonly string[];
 }): string[] {
   const items: string[] = [];
-  if (input.proof.verification.changedFiles.length > 0) {
+  if (input.proof.range === undefined && input.proof.verification.changedFiles.length > 0) {
     items.push('Verified a dirty working tree (uncommitted changes); commit and re-run for clean HEAD proof.');
   }
   if (!input.reviewPolicyLoaded) {

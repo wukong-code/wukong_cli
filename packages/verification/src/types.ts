@@ -6,13 +6,22 @@ export interface ChangedFile {
   readonly status: string;
 }
 
+export interface PrRange {
+  readonly baseSha: string;
+  readonly headSha: string;
+  readonly mergeBaseSha: string;
+}
+
 export interface GitInspection {
+  readonly range?: PrRange;
   readonly cwd: string;
   readonly isRepo: boolean;
   readonly root?: string;
   readonly statusText: string;
   readonly diffText: string;
   readonly diffStat: string;
+  /** Local inspection gaps and findings from files not sent for review. */
+  readonly localRisks?: readonly VerificationRisk[];
   readonly changedFiles: readonly ChangedFile[];
 }
 
@@ -56,6 +65,8 @@ export interface VerificationCommandResult {
   readonly durationMs: number;
   readonly stdout: string;
   readonly stderr: string;
+  /** A successful process exit alone cannot establish test coverage. */
+  readonly evidenceGaps?: readonly string[];
 }
 
 export interface VerificationOptions {

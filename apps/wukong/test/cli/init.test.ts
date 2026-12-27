@@ -279,3 +279,23 @@ describe('handleInit', () => {
     expect(parsed.availableCliReviewers).toEqual([]);
   });
 });
+
+describe('init preview', () => {
+  it('does not touch files, test providers or start a harness, including with force', async () => {
+    const cwd = await makeTempDir('preview-');
+    const stdout = writable();
+    const deps = { ...makeDeps({ cwd, stdout }), getHarness: vi.fn() };
+    await writeFile(join(cwd, 'package.json'), JSON.stringify({ scripts: { test: 'exit 1' } }));
+    expect(await handleInit(deps, { dryRun: true, json: true })).toBe(0);
+    expect(existsSync(join(cwd, '.wukong'))).toBe(false);
+    expect(stdout.chunks.join('')).toContain('would_create');
+    await mkdir(join(cwd, '.wukong'));
+    const file = join(cwd, '.wukong/checks.json');
+    await writeFile(file, '{"commands":["custom"]}');
+    expect(await handleInit(deps, { dryRun: true, force: true })).toBe(0);
+    expect(stdout.chunks.join('')).toContain('would_overwrite');
+    expect(await readFile(file, 'utf8')).toContain('custom');
+    expect(await handleInit(deps, { dryRun: true, testProvider: true })).toBe(2);
+    expect(deps.getHarness).not.toHaveBeenCalled();
+  });
+});

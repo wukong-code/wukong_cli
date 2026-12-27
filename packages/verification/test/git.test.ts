@@ -34,6 +34,23 @@ describe('inspectGit', () => {
     expect(inspection.diffText).toContain('export const b = 1;');
     expect(inspection.diffStat).toContain('src/tracked.ts');
     expect(inspection.diffStat).toContain('src/staged.ts');
+    expect(inspection.statusText).toContain(' M src/tracked.ts');
+    expect(inspection.statusText).toContain('A  src/staged.ts');
+  });
+
+  it('keeps untracked source private and flags incomplete sections instead of joining patch excerpts', async () => {
+    const cwd = await makeTempRepo('wukong-git-limit-');
+    await writeRepoFile(cwd, 'big.test.ts', 'x'.repeat(8 * 1024 * 1024) + '\n');
+    await gitAdd(cwd, 'big.test.ts');
+    await writeRepoFile(cwd, 'new file.test.ts', "test.skip('local-only detail', () => {});\n");
+    const inspection = await inspectGit(cwd);
+    expect(inspection.statusText).toContain('?? "new file.test.ts"');
+    expect(inspection.localRisks).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'diff.incomplete', severity: 'high' }),
+      expect.objectContaining({ id: 'diff.skipped_test_added', file: 'new file.test.ts', line: 1 }),
+    ]));
+    expect(JSON.stringify(inspection)).not.toContain('local-only detail');
+    expect(inspection.diffText).toBe('');
   });
 
   it('uses the new path for renamed files', async () => {

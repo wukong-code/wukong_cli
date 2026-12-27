@@ -174,6 +174,39 @@ describe('wukong mcp command registration and help', () => {
 });
 
 describe('createWukongMcpServer (InMemoryTransport E2E)', () => {
+  it('only exposes bounded exploration tools after explicit opt-in', async () => {
+    await withTempDirs(async ({ workspaceDir, homeDir }) => {
+      await withLinkedClient({
+        defaultCwd: () => workspaceDir,
+        homeDir: () => homeDir,
+        enableExploration: true,
+        version: '0.3.0-test',
+      }, async (client) => {
+        const { tools } = await client.listTools();
+        const additions = tools.filter((tool) => tool.name.startsWith('wukong_explore'));
+        expect(additions.map((tool) => tool.name)).toEqual([
+          'wukong_explore', 'wukong_explore_report', 'wukong_explore_replay',
+        ]);
+        expect(additions.map((tool) => tool.annotations?.readOnlyHint)).toEqual([false, true, false]);
+        for (const tool of additions) {
+          expect(tool.annotations?.destructiveHint).toBe(false);
+          for (const key of ['cwd', 'planner', 'capture', 'approve', 'attachment']) {
+            expect(tool.inputSchema.properties).not.toHaveProperty(key);
+          }
+        }
+        const denied = await client.callTool({
+          name: 'wukong_explore', arguments: { url: 'https://example.test', goal: 'Copy' },
+        });
+        expect(denied.isError).toBe(true);
+        expect(JSON.stringify(denied.content)).not.toContain('https://example.test');
+        const missing = await client.callTool({
+          name: 'wukong_explore_report', arguments: { taskId: 'q0123456789abcdef' },
+        });
+        expect(missing.isError).toBe(true);
+      });
+    });
+  });
+
   it('lists exact tools and expected MCP tool annotations', async () => {
     await withTempDirs(async ({ workspaceDir, homeDir }) => {
       await withLinkedClient(

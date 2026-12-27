@@ -1,7 +1,7 @@
 # Wukong CLI Use and Risk Notice
 
 This notice explains the risks and responsibilities of using the Wukong CLI. It
-supplements the [MIT License](../LICENSE); it does not replace, narrow, or add
+supplements the [MIT License](https://github.com/wukong-code/wukong_cli/blob/main/LICENSE); it does not replace, narrow, or add
 conditions to the MIT License for the software.
 
 ## Use at Your Own Risk

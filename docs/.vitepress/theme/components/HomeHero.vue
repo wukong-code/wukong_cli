@@ -1,33 +1,16 @@
 <script setup lang="ts">
-import { useData, withBase } from 'vitepress'
-import { computed } from 'vue'
+import { withBase } from 'vitepress'
 import WukongLogo from './WukongLogo.vue'
 
-const { lang } = useData()
-
-const isZh = computed(() => lang.value.startsWith('zh'))
-
-const copy = computed(() => isZh.value
-  ? {
-      titleLead: 'Wukong',
-      titleAccent: 'CLI',
-      titleTail: ' CLI',
-      tagline: '当前 Wukong CLI 文档与商业化验证工具重构计划',
-      primaryText: '查看用户指南',
-      primaryHref: '/user-guide',
-      secondaryText: '在 GitHub 查看',
-      secondaryHref: 'https://github.com/wukong-code/wukong_cli',
-    }
-  : {
-      titleLead: 'Wukong',
-      titleAccent: 'CLI',
-      titleTail: ' CLI',
-      tagline: 'Current Wukong CLI docs and the commercial verification refactor plan',
-      primaryText: 'Read the user guide',
-      primaryHref: '/user-guide',
-      secondaryText: 'View on GitHub',
-      secondaryHref: 'https://github.com/wukong-code/wukong_cli',
-    })
+const copy = {
+  titleLead: 'Wukong',
+  titleAccent: 'Code',
+  tagline: 'Wukong is your independent QA partner. Use Fiery Eyes in 0.2.0 to spot risks in a change and see what still needs testing.',
+  primaryText: 'Read the user guide',
+  primaryHref: '/user-guide',
+  secondaryText: 'View on GitHub',
+  secondaryHref: 'https://github.com/wukong-code/wukong_cli',
+}
 </script>
 
 <template>

@@ -1,5 +1,11 @@
 # @wukong.today/code
 
+## 0.3.0
+
+### Minor Changes
+
+- Preview initialization with `wukong init --dry-run`. Explore local pages, reproduce failures and replay the same cases with opt-in 72 Transformations. Export approved regression tests. Enable checklist evidence and committed PR checks separately.
+
 ## 0.2.0
 
 ### Minor Changes

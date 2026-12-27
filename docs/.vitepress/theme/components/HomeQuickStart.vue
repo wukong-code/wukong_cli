@@ -1,37 +1,22 @@
 <script setup lang="ts">
-import { useData, withBase } from 'vitepress'
-import { computed, ref } from 'vue'
-
-const { lang } = useData()
-const isZh = computed(() => lang.value.startsWith('zh'))
+import { withBase } from 'vitepress'
+import { ref } from 'vue'
 
 const installMacCommand = 'pnpm install'
 const installWinCommand = 'pnpm install'
 const runCommand = 'pnpm dev:cli'
 
-const copy = computed(() => isZh.value
-  ? {
-      title: '一行命令开始',
-      lede: '当前仓库使用源码方式运行，verify / scan / guard 已作为 P0 命令可用。',
-      macLabel: '安装依赖',
-      winLabel: 'Windows 安装依赖',
-      runLabel: '启动开发 CLI',
-      copyHint: '复制',
-      copiedHint: '已复制',
-      ctaText: '查看当前用户指南',
-      ctaHref: '/user-guide',
-    }
-  : {
-      title: 'Run from source',
-      lede: 'The current repository runs from source; verify / scan / guard are available as P0 commands.',
-      macLabel: 'Install dependencies',
-      winLabel: 'Install dependencies on Windows',
-      runLabel: 'Start the dev CLI',
-      copyHint: 'Copy',
-      copiedHint: 'Copied',
-      ctaText: 'Read the current user guide',
-      ctaHref: '/user-guide',
-    })
+const copy = {
+  title: 'Run from source',
+  lede: 'Start the development CLI in the repository root. To try Fiery Eyes in the stable 0.2.0 release, follow the installation steps in the user guide.',
+  macLabel: 'Install dependencies',
+  winLabel: 'Install dependencies on Windows',
+  runLabel: 'Start the dev CLI',
+  copyHint: 'Copy',
+  copiedHint: 'Copied',
+  ctaText: 'Read the current user guide',
+  ctaHref: '/user-guide',
+}
 
 const copiedKey = ref<string | null>(null)
 let copiedTimer: ReturnType<typeof setTimeout> | null = null

@@ -32,6 +32,15 @@ export async function runVerification(options: VerificationOptions = {}): Promis
     selectedCommands,
     includeCommandRisks: true,
   });
+  for (const [index, command] of commandResults.entries()) {
+    for (const gap of command.evidenceGaps ?? []) {
+      risks.push({
+        id: 'commands.' + gap,
+        severity: gap === 'skipped' ? 'medium' : 'high',
+        message: 'Check #' + String(index + 1) + ' has incomplete evidence (' + gap.replaceAll('_', ' ') + ').',
+      });
+    }
+  }
   const base = {
     status: verificationStatusFrom(risks, commandResults, options.strict === true),
     cwd,
@@ -62,6 +71,7 @@ function verificationStatusFrom(
   strict: boolean,
 ): VerificationStatus {
   if (commandResults.some((result) => result.status !== 'passed')) return 'failed';
+  if (risks.some((risk) => risk.id.startsWith('commands.') && risk.severity === 'high')) return 'failed';
   if (risks.some((risk) => risk.id === 'commands.none_detected')) return 'failed';
   if (strict && risks.length > 0) return 'failed';
   if (risks.length > 0) return 'warning';

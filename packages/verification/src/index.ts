@@ -1,5 +1,6 @@
 export * from './types';
 export * from './git';
+export * from './pr-range';
 export * from './snapshot';
 export * from './scripts';
 export * from './runner';
@@ -16,3 +17,4 @@ export * from './criteria';
 export * from './review-subject';
 export * from './fresh-reviewer';
 export * from './gate-review';
+export * from './acceptance';

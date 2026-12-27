@@ -355,6 +355,7 @@ describe('WukongHarness config API', () => {
 
   it('returns experimental feature metadata through the harness', async () => {
     vi.stubEnv('WUKONG_CODE_EXPERIMENTAL_FLAG', '0');
+    vi.stubEnv('WUKONG_CODE_EXPERIMENTAL_EXPLORE', undefined);
     vi.stubEnv('WUKONG_CODE_EXPERIMENTAL_MICRO_COMPACTION', '');
     const homeDir = await makeTempDir();
     await writeFile(
@@ -379,8 +380,16 @@ micro_compaction = false
       env: 'WUKONG_CODE_EXPERIMENTAL_MICRO_COMPACTION',
     });
     expect(features).toEqual([
+      expect.objectContaining({
+        id: 'explore',
+        enabled: false,
+        source: 'default',
+        env: 'WUKONG_CODE_EXPERIMENTAL_EXPLORE',
+      }),
       expect.objectContaining({ id: 'micro_compaction', enabled: false }),
       expect.objectContaining({ id: 'role_profiles', enabled: false }),
+      expect.objectContaining({ id: 'pr_gate', enabled: false }),
+      expect.objectContaining({ id: 'acceptance', enabled: false }),
     ]);
   });
 

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import {
   detectProjectToolchain,
+  selectVerificationCommands,
   type DetectedToolchain,
 } from '@wukong/verification';
 import {
@@ -38,6 +39,7 @@ export interface InitDeps {
 
 export interface InitCliOptions {
   readonly cwd?: string;
+  readonly dryRun?: boolean;
   readonly force?: boolean;
   readonly build?: boolean;
   readonly testProvider?: boolean | string;
@@ -76,6 +78,37 @@ export async function handleInit(deps: InitDeps, options: InitCliOptions): Promi
     const wukongDir = join(cwd, '.wukong');
     const checksPath = join(wukongDir, 'checks.json');
     const checksExisted = existsSync(checksPath);
+    const reviewPolicyPath = join(wukongDir, 'review-policy.md');
+    const reviewPolicyExisted = existsSync(reviewPolicyPath);
+    if (options.dryRun) {
+      if (options.testProvider) throw new Error('--dry-run cannot test providers.');
+      const action = (exists: boolean) => exists ? (force ? 'would_overwrite' : 'kept') : 'would_create';
+      const configuredCommands = checksExisted && !force
+        ? (await selectVerificationCommands({ cwd, includeBuild: options.build })).map((item) => item.command)
+        : detectedCommands;
+      const preview = {
+        dryRun: true,
+        toolchains: detection.toolchains,
+        detectedCommands,
+        configuredCommands,
+        files: [
+          { path: '.wukong/checks.json', action: action(checksExisted) },
+          { path: '.wukong/review-policy.md', action: action(reviewPolicyExisted) },
+        ],
+        providerStatus: 'not_tested',
+        nextSteps: [['wukong init', force && '--force', options.build && '--build'].filter(Boolean).join(' ')],
+      };
+      deps.stdout.write(options.json ? JSON.stringify(preview, null, 2) + '\n' : [
+        'Wukong init preview · no files written or provider calls made',
+        ...preview.files.map((file) => file.action + ' ' + file.path),
+        ...preview.configuredCommands.map((command) => '  ' + command),
+        ...(preview.configuredCommands.length > 0 ? [] : ['No checks configured. Review .wukong/checks.json.']),
+        'Confirm these project scripts before running ' + preview.nextSteps[0] + '.',
+        'check runs scripts locally. gate --summary also uses a reviewer and may incur provider charges.',
+        '',
+      ].join('\n'));
+      return 0;
+    }
     let checksAction: InitFileOutcome['action'];
     let configuredCommands: readonly string[];
 
@@ -89,8 +122,6 @@ export async function handleInit(deps: InitDeps, options: InitCliOptions): Promi
       configuredCommands = detectedCommands;
     }
 
-    const reviewPolicyPath = join(wukongDir, 'review-policy.md');
-    const reviewPolicyExisted = existsSync(reviewPolicyPath);
     let reviewPolicyAction: InitFileOutcome['action'];
     try {
       await initializeReviewPolicy({ cwd, force });
@@ -189,6 +220,7 @@ export function registerInitCommand(parent: Command, deps?: Partial<InitDeps>): 
   parent
     .command('init')
     .description('Detect project toolchains, scaffold .wukong config files, and guide provider setup.')
+    .option('--dry-run', 'Preview project checks and file changes without writing or testing a provider.')
     .option('--force', 'Overwrite existing .wukong/checks.json and .wukong/review-policy.md.', false)
     .option('--build', 'Include package build scripts when detecting project checks.', false)
     .option('--test-provider [providerId]', 'Run a connectivity check against configured providers.')
@@ -197,6 +229,7 @@ export function registerInitCommand(parent: Command, deps?: Partial<InitDeps>): 
     .action(async (raw: RawInitOptions) => {
       const resolved = resolveDeps(deps);
       const code = await handleInit(resolved, {
+        dryRun: raw.dryRun,
         force: raw.force === true,
         build: raw.build === true,
         testProvider: raw.testProvider,
@@ -208,6 +241,7 @@ export function registerInitCommand(parent: Command, deps?: Partial<InitDeps>): 
 }
 
 interface RawInitOptions {
+  readonly dryRun?: boolean;
   readonly force?: boolean;
   readonly build?: boolean;
   readonly testProvider?: boolean | string;
@@ -301,6 +335,7 @@ function formatInitResult(result: InitResult): string {
   }
 
   lines.push('');
+  lines.push('Inspect project scripts before check. Only gate invokes an independent reviewer. Confirm provider and costs first.');
   lines.push('Next steps:');
   for (const step of result.nextSteps) {
     lines.push(`  ${step}`);

@@ -13,6 +13,14 @@ import type { FlagDefinitionInput } from './types';
  */
 export const FLAG_DEFINITIONS = [
   {
+    id: 'explore',
+    title: '72 Transformations',
+    description: 'Explore approved local web flows and replay frozen browser cases.',
+    env: 'WUKONG_CODE_EXPERIMENTAL_EXPLORE',
+    default: false,
+    surface: 'core',
+  },
+  {
     id: 'micro_compaction',
     title: 'Micro compaction',
     description: 'Trim older large tool results from context while keeping recent conversation intact.',
@@ -27,6 +35,22 @@ export const FLAG_DEFINITIONS = [
     env: 'WUKONG_CODE_EXPERIMENTAL_ROLE_PROFILES',
     default: false,
     surface: 'both',
+  },
+  {
+    id: 'pr_gate',
+    title: 'Pull request gate',
+    description: 'Review a committed pull request range in CI.',
+    env: 'WUKONG_CODE_EXPERIMENTAL_PR_GATE',
+    default: false,
+    surface: 'core',
+  },
+  {
+    id: 'acceptance',
+    title: 'Required evidence',
+    description: 'Bind checklist requirements to current check results.',
+    env: 'WUKONG_CODE_EXPERIMENTAL_ACCEPTANCE',
+    default: false,
+    surface: 'core',
   },
 ] as const satisfies readonly FlagDefinitionInput[];
 

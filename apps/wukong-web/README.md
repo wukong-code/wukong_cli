@@ -1,7 +1,6 @@
 # Wukong Web
 
-A browser client for Wukong — a peer to the TUI (`apps/wukong`) that talks
-to a local **server** over REST + WebSocket. Vue 3 + Vite + TypeScript.
+Wukong Code’s local browser client connects to the same **server** as the TUI (`apps/wukong`) over REST + WebSocket. It is built with Vue 3, Vite and TypeScript. The [72 Transformations plan](../../docs/design/0.3.0-72-transformations.md) concerns testing a developer’s web app. This client displays Wukong sessions.
 
 ---
 
@@ -119,8 +118,8 @@ release.
 
 ### Suggested improvements
 
-- **Keep the current coupling for now.** Because Wukong is primarily a local
-  CLI/server product, bundling the web UI into the CLI package keeps installs
+- **Keep the current coupling for now.** Bundling this local client with the
+  CLI keeps installs
   self-contained and avoids cross-origin/CORS complexity.
 - **Add an independent web-deploy workflow only when needed.** If a public
   standalone web deployment is required later, create

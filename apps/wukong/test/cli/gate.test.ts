@@ -1,5 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -22,12 +23,14 @@ import {
   createDefaultGateReviewerExecutor,
   handleGate,
   registerGateCommand,
+  resolveGateDeps,
   type GateDeps,
 } from '#/cli/sub/gate';
 
 const tempDirs: string[] = [];
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop();
     if (dir !== undefined) {
@@ -501,4 +504,190 @@ describe('handleGate', () => {
       execMissingBoth({ reviewer: 'auto', systemPrompt: 'S', userPrompt: 'U' }),
     ).rejects.toMatchObject({ code: ErrorCodes.CONFIG_INVALID });
   });
+});
+
+describe('PR Gate', () => {
+  async function setup() {
+    vi.stubEnv('WUKONG_CODE_EXPERIMENTAL_PR_GATE', '1');
+    const stdout = writable();
+    const { cwd, homeDir, deps: mock } = await makeDeps({ stdout });
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Test',
+      '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], {
+      cwd, encoding: 'utf8',
+    }).trim();
+    async function commit(name: string, content: string) {
+      await writeFile(join(cwd, name), content);
+      git('add', '--', name);
+      git('commit', '-qm', name);
+      return git('rev-parse', 'HEAD');
+    }
+    git('init', '-q');
+    const mergeBaseSha = await commit('README.md', 'initial');
+    const base = await commit('upstream.md', 'upstream-only');
+    git('checkout', '--detach', '-q', mergeBaseSha);
+    const head = await commit('feature file.md', 'committed feature');
+    const deps = resolveGateDeps({ cwd: () => cwd, homeDir: () => homeDir,
+      stdout: stdout.writer, runReviewer: mock.runReviewer });
+    const options = { ci: true, base, head, json: true, commands: ['node --version'] };
+    return { cwd, deps, homeDir, stdout, options, mergeBaseSha, commit };
+  }
+
+  it('reviews the committed PR diff and preserves the exact range in the stored card', async () => {
+    const { deps, homeDir, stdout, options, mergeBaseSha } = await setup();
+    const program = new Command();
+    registerGateCommand(program, deps);
+    const cardPath = join(homeDir, 'card.md');
+    await program.parseAsync(['gate', '--ci', '--base', options.base, '--head', options.head,
+      '--json', '--command', 'node --version', '--save-summary', cardPath], { from: 'user' });
+    const record = JSON.parse(stdout.chunks.join(''));
+    const range = { baseSha: options.base, headSha: options.head, mergeBaseSha };
+    expect(record.git).toMatchObject({ dirty: false, changedFileCount: 1, range });
+    expect(record.status).toBe('PASS');
+    expect((await readGateRun(record.runId, homeDir))?.git.range).toEqual(range);
+    const card = await readFile(cardPath, 'utf8');
+    expect(card).toContain(options.head);
+    expect(card).toContain(mergeBaseSha);
+    expect(card).not.toContain('dirty working tree');
+    const prompt = vi.mocked(deps.runReviewer).mock.calls[0]![0].userPrompt;
+    expect(prompt).toContain('+committed feature');
+    expect(prompt).not.toContain('upstream-only');
+  });
+
+  it('rejects missing, malformed, empty, mismatched and dirty ranges before checks', async () => {
+    const { cwd, deps, stdout, options } = await setup();
+    const proof = vi.spyOn(deps, 'runProof');
+    for (const override of [{ base: undefined }, { head: 'HEAD' }, { ci: false },
+      { base: '0'.repeat(40) }, { head: options.base }, { base: options.head }]) {
+      expect(await handleGate(deps, { ...options, ...override })).toBe(2);
+      expect(JSON.parse(stdout.chunks.pop()!).status).toBe('ERROR');
+    }
+    await writeFile(join(cwd, 'extra.txt'), 'dirty');
+    expect(await handleGate(deps, options)).toBe(2);
+    expect(JSON.parse(stdout.chunks.pop()!).reasonCode).toBe('checkout_mismatch');
+    expect(proof).not.toHaveBeenCalled();
+  });
+
+  it('blocks risks in committed files and failed checks before invoking the reviewer', async () => {
+    const { deps, options, stdout, commit } = await setup();
+    expect(await handleGate(deps, { ...options, commands: ['node -e "process.exit(1)"'] })).toBe(1);
+    expect(JSON.parse(stdout.chunks.pop()!).reasonCode).toBe('checks_failed');
+    const head = await commit('feature.ts', '// TODO implement this');
+    expect(await handleGate(deps, { ...options, head })).toBe(1);
+    expect(JSON.parse(stdout.chunks.pop()!).reasonCode).toBe('risks_blocked');
+    expect(deps.runReviewer).not.toHaveBeenCalled();
+  });
+
+  it('discards an otherwise passing review when the checkout changes', async () => {
+    const { deps, options, cwd, stdout } = await setup();
+    const review = deps.runReviewer;
+    const code = await handleGate({ ...deps, runReviewer: async input => {
+      await writeFile(join(cwd, 'README.md'), 'changed');
+      return review(input);
+    } }, options);
+    expect(code).toBe(2);
+    expect(JSON.parse(stdout.chunks.pop()!).status).toBe('ERROR');
+  });
+
+  it('stops before running checks when the experimental feature is disabled', async () => {
+    const { deps, stdout, options } = await setup();
+    vi.stubEnv('WUKONG_CODE_EXPERIMENTAL_PR_GATE', '0');
+    vi.stubEnv('WUKONG_CODE_EXPERIMENTAL_FLAG', '0');
+    expect(await handleGate(deps, options)).toBe(2);
+    expect(JSON.parse(stdout.chunks.pop()!).reasonCode).toBe('pr_gate_disabled');
+    expect(deps.runReviewer).not.toHaveBeenCalled();
+  });
+
+  it('rejects a truncated PR diff without requesting a partial review', async () => {
+    const { deps, options, stdout, commit } = await setup();
+    const head = await commit('large.md', 'a'.repeat(49_000));
+    expect(await handleGate(deps, { ...options, head })).toBe(2);
+    expect(JSON.parse(stdout.chunks.pop()!).reasonCode).toBe('incomplete_diff');
+    expect(deps.runReviewer).not.toHaveBeenCalled();
+  });
+});
+
+describe('mandatory checklist', () => {
+  const checklist = 'required.json';
+  const required = [{ id: 'L1', requirement: 'Valid password allows login', command: 'pnpm test' }];
+  const plan = { version: 1, task: 'Verify login', required };
+
+  it.each([
+    ['', 'passed', 0, 'unverified', 1],
+    ['WUKONG_EVIDENCE L1 SKIP', 'passed', 0, 'unverified', 1],
+    ['WUKONG_EVIDENCE L1 PASS\nWUKONG_EVIDENCE L1 FAIL', 'passed', 0, 'unverified', 1],
+    ['WUKONG_EVIDENCE L1 FAIL', 'passed', 0, 'failed', 1],
+    ['WUKONG_EVIDENCE L1 PASS', 'timed_out', null, 'unverified', 2],
+    ['WUKONG_EVIDENCE L1 PASS', 'passed', 0, 'passed', 0],
+  ] as const)('requires current unambiguous evidence %s (%s)', async (stdout, status, exitCode, expected, code) => {
+    vi.stubEnv('WUKONG_CODE_EXPERIMENTAL_ACCEPTANCE', '1');
+    const cwd = await makeTempDir('evidence-');
+    const proof = makeProof(cwd);
+    const output = writable();
+    const { deps, homeDir } = await makeDeps({ cwd, stdout: output, proof: { ...proof,
+      verification: { ...proof.verification, commandResults: [
+        { ...proof.verification.commandResults[0]!, stdout, status, exitCode },
+      ] },
+    } });
+    await writeFile(join(cwd, checklist), JSON.stringify(plan));
+    expect(await handleGate(deps, { checklist, json: true })).toBe(code);
+    const result = JSON.parse(output.chunks.join(''));
+    expect(result.acceptance.rows[0].status).toEqual(expected);
+    expect(result.status).toBe(['PASS', 'NEEDS_WORK', 'ERROR'][code]);
+    expect(deps.runReviewer).toHaveBeenCalledTimes(code === 0 ? 1 : 0);
+    const record = await readGateRun(result.runId, homeDir);
+    expect(record?.acceptance).toEqual(result.acceptance);
+    expect(JSON.stringify(record)).not.toContain('STDERR_SECRET');
+  });
+
+  it('rejects ambiguous IDs and automatic confirmations before execution', async () => {
+    vi.stubEnv('WUKONG_CODE_EXPERIMENTAL_ACCEPTANCE', '1');
+    const { deps, cwd } = await makeDeps({});
+    await writeFile(join(cwd, checklist), JSON.stringify({ ...plan, required: [...required, ...required] }));
+    expect(await handleGate(deps, { checklist })).toBe(2);
+    await writeFile(join(cwd, checklist), JSON.stringify(plan));
+    expect(await handleGate(deps, { checklist, confirm: ['L1'] })).toBe(2);
+    expect(deps.runProof).not.toHaveBeenCalled();
+  });
+
+  it('requires fresh manual confirmation and rejects changing the list mid-run', async () => {
+    vi.stubEnv('WUKONG_CODE_EXPERIMENTAL_ACCEPTANCE', '1');
+    const { deps, cwd } = await makeDeps({});
+    const file = join(cwd, checklist);
+    await writeFile(file, JSON.stringify({ ...plan, required: [{ id: 'M', requirement: 'Visual review', manual: true }] }));
+    expect(await handleGate(deps, { checklist })).toBe(1);
+    expect(await handleGate(deps, { checklist, confirm: ['M'] })).toBe(0);
+    const runReviewer = async (input: Parameters<GateDeps['runReviewer']>[0]) => {
+      await writeFile(file, '{}');
+      return deps.runReviewer(input);
+    };
+    expect(await handleGate({ ...deps, runReviewer }, { checklist, confirm: ['M'] })).toBe(2);
+  });
+});
+
+it('blocks a zero-exit check with missing evidence and writes only a redacted current report', async () => {
+  vi.stubEnv('WUKONG_CODE_EXPERIMENTAL_ACCEPTANCE', '1');
+  const { handleCheck, resolveCheckDeps } = await import('#/cli/sub/check');
+  const cwd = await makeTempDir('required-check-');
+  const dir = await makeTempDir('report-');
+  vi.stubEnv('WUKONG_CODE_HOME', dir);
+  const command = 'node verify.cjs';
+  const checklist = 'required.json';
+  await writeFile(join(cwd, checklist), JSON.stringify({
+    version: 1, task: 'Verify login', required: [
+      { id: 'L1', requirement: 'Valid password allows login', command },
+      { id: 'L2', requirement: 'Invalid password is rejected', command },
+    ],
+  }));
+  await writeFile(join(cwd, 'verify.cjs'), 'console.log("private-log"); console.log("WUKONG_EVIDENCE L1 PASS")');
+  const stdout = writable();
+  const report = join(dir, 'card.md');
+  const code = await handleCheck(resolveCheckDeps({ cwd: () => cwd, stdout: stdout.writer }),
+    { commands: [command], checklist, report, json: true });
+  expect(code).toBe(1);
+  const text = stdout.chunks.join('');
+  expect(JSON.parse(text)).toMatchObject({ verdict: 'NEEDS_WORK', reviewer: 'not_run', fullGatePass: false,
+    acceptance: { rows: [{ status: 'passed' }, { status: 'unverified' }] },
+  });
+  expect(text).not.toContain('private-log');
+  expect(await readFile(report, 'utf8')).toContain('L2 | Invalid password is rejected | unverified');
 });

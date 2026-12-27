@@ -1,6 +1,10 @@
 # Wukong Code
 
-> Your AI coding agent says it's done. Wukong makes it prove it.
+> Wukong Code is your independent QA partner. Check what ran, what failed, and what still needs a test.
+
+**[Fiery Eyes · v0.2.0](docs/releases/0.2.0.md), available now.** Run your project's checks, inspect risks in a change, and request a fresh review. Wukong gives you a summary you can check against the results.
+
+**[72 Transformations · v0.3.0](docs/design/0.3.0-72-transformations.md), opt-in experiment.** Give Wukong a local test page and a user goal. Reproduce a failure in Chromium and replay the same steps after a fix. [Try the local demo](docs/user-guide.md#try-72-transformations-from-source). [Set up the optional browser driver for the v0.3.0 binary](docs/releases/0.3.0.md).
 
 Free, local-first, bring-your-own-key CLI for macOS, Linux, and Windows.
 
@@ -13,13 +17,25 @@ wukong --version
 
 ## Start
 
-Initialize checks and provider connectivity for your project, then run the gate or open the TUI:
+Start in a trusted project with its dependencies installed. Initialization writes settings. Provider tests require an explicit `--test-provider`.
 
 ```sh
 cd your-project
 wukong init
+```
+
+Inspect the commands in `.wukong/checks.json`. Scripts can access the network. This step runs without an AI reviewer.
+
+```sh
 wukong check
-wukong gate
+```
+
+Try the [skipped login test](docs/user-guide.md#catch-a-skipped-login-test) to see how a test run can exit 0 and still miss a bug.
+
+Confirm your model provider, data destination and cost before requesting independent review. Never substitute a previous card if this run fails.
+
+```sh
+wukong gate --summary
 ```
 
 Or configure your model provider and open the interactive TUI:
@@ -35,7 +51,7 @@ Inside the TUI, give Wukong a goal:
 /loop add input validation to the signup form
 ```
 
-Wukong writes the change, runs your repository's checks, reviews the result, and
+Loop writes the change, runs your repository's checks, reviews the result, and
 fixes blocking findings. A Gate or Loop ends with a clear `PASS`, `NEEDS_WORK`, or
 `ERROR` result, and `wukong summary` renders a sanitized PR-ready Delivery Proof Card.
 
@@ -59,7 +75,7 @@ Missing decisions fail closed instead of starting silently.
 
 ```text
 wukong init           Detect toolchains, scaffold .wukong/, and set up provider
-wukong check          Run deterministic project checks and risk scan offline
+wukong check          Run project checks and scan the diff without an AI reviewer
 wukong gate           Run checks, scan, and fresh-context review (PASS/NEEDS_WORK/ERROR)
 wukong summary        Render a sanitized PR-ready Delivery Proof Card
 wukong loop <goal>    Run write → check → review → fix
@@ -125,8 +141,7 @@ Wukong Code builds on and learns from many open projects, including:
 - [Cursor](https://cursor.com)
 - [Prismor](https://github.com/PrismorSec/prismor)
 
-Wukong Code is an independent product focused on AI coding Loop control and
-deterministic verification.
+Wukong Code is an independent project.
 
 ## License
 
