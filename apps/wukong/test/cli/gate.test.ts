@@ -346,7 +346,13 @@ describe('handleGate', () => {
       runReviewer: async () => ({
         modelAlias: 'default',
         providerId: 'openai',
-        text: `GATE_VERDICT_JSON: {"schemaVersion":1,"status":"PASS","summary":"Verified ${homeDir}/repo with https://user:pass@api.example.test?token=query-secret","findings":[],"uncoveredItems":[]}`,
+        text: 'GATE_VERDICT_JSON: ' + JSON.stringify({
+          schemaVersion: 1,
+          status: 'PASS',
+          summary: `Verified ${homeDir}/repo with https://user:pass@api.example.test?token=query-secret`,
+          findings: [],
+          uncoveredItems: [],
+        }),
       }),
     });
 
