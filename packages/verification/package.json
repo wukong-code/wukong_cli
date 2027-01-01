@@ -37,6 +37,6 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "js-tokens": "10.0.0"
+    "js-tokens": "10.0.3"
   }
 }
